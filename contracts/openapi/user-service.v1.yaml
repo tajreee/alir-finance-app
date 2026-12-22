@@ -1,0 +1,254 @@
+openapi: 3.1.0
+info:
+  title: User service
+  version: 1.0.0
+  description: >
+    Registration, login, tokens and profile. Access tokens are RS256 JWTs.
+    The refresh token is only ever sent as an HttpOnly cookie, so browser
+    scripts cannot read it.
+servers:
+  - url: http://localhost:8000
+    description: Through the gateway (phase 2)
+  - url: http://localhost:8001
+    description: Directly, for local development
+security:
+  - bearerAuth: []
+tags:
+  - name: auth
+  - name: users
+  - name: operations
+paths:
+  /api/v1/auth/register:
+    post:
+      tags: [auth]
+      operationId: register
+      summary: Create a user
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterRequest' }
+      responses:
+        '201':
+          description: User created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '409':
+          description: The email address is already registered
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /api/v1/auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      summary: Exchange credentials for tokens
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/TokenIssued' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401':
+          description: Wrong email or password. The response does not say which.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /api/v1/auth/refresh:
+    post:
+      tags: [auth]
+      operationId: refresh
+      summary: Rotate the refresh token and get a new access token
+      description: Reusing an already rotated token revokes the whole session.
+      security:
+        - refreshCookie: []
+      responses:
+        '200': { $ref: '#/components/responses/TokenIssued' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /api/v1/auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      summary: Revoke the session and clear the cookie
+      security:
+        - refreshCookie: []
+      responses:
+        '204':
+          description: Logged out. Also returned when the session was already gone.
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /api/v1/users/me:
+    get:
+      tags: [users]
+      operationId: getMe
+      summary: Get the signed-in user
+      responses:
+        '200':
+          description: The signed-in user
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    patch:
+      tags: [users]
+      operationId: updateMe
+      summary: Update the signed-in user's profile
+      description: Currency cannot be changed in v1, because existing amounts would become wrong.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateUserRequest' }
+      responses:
+        '200':
+          description: The updated user
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /.well-known/jwks.json:
+    get:
+      tags: [operations]
+      operationId: getJwks
+      summary: Public keys for verifying access tokens
+      security: []
+      responses:
+        '200':
+          description: JSON Web Key Set
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [keys]
+                properties:
+                  keys:
+                    type: array
+                    items: { type: object }
+        '500': { $ref: '#/components/responses/ServerError' }
+  /healthz:
+    get:
+      tags: [operations]
+      operationId: getHealth
+      summary: Whether the service and its database are usable
+      security: []
+      responses:
+        '200': { description: Healthy }
+        '503': { description: The database is unreachable }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    refreshCookie:
+      type: apiKey
+      in: cookie
+      name: refresh_token
+  responses:
+    TokenIssued:
+      description: Tokens issued
+      headers:
+        Set-Cookie:
+          description: refresh_token, with HttpOnly, Secure, SameSite=Strict and Path=/api/v1/auth
+          schema: { type: string }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/AccessToken' }
+    InvalidRequest:
+      description: The request failed validation
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Unauthorized:
+      description: The token is missing, invalid or expired
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    TooManyRequests:
+      description: Rate limit reached
+      headers:
+        Retry-After:
+          description: Seconds to wait
+          schema: { type: integer }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    ServerError:
+      description: Unexpected failure
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    RegisterRequest:
+      type: object
+      additionalProperties: false
+      required: [email, password, displayName, currency, timezone]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        password: { type: string, format: password, minLength: 12, maxLength: 128 }
+        displayName: { type: string, minLength: 1, maxLength: 100 }
+        currency:
+          type: string
+          pattern: '^[A-Z]{3}$'
+          description: ISO 4217 code. Fixed after registration in v1.
+        timezone:
+          type: string
+          description: IANA timezone name, such as UTC or Europe/Paris
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      required: [email, password]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        password: { type: string, format: password, maxLength: 128 }
+    UpdateUserRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        displayName: { type: string, minLength: 1, maxLength: 100 }
+        timezone: { type: string }
+    User:
+      type: object
+      required: [id, email, displayName, currency, timezone, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, format: email }
+        displayName: { type: string }
+        currency: { type: string }
+        timezone: { type: string }
+        createdAt: { type: string, format: date-time }
+    AccessToken:
+      type: object
+      required: [accessToken, tokenType, expiresIn]
+      properties:
+        accessToken: { type: string }
+        tokenType: { type: string, const: Bearer }
+        expiresIn: { type: integer, description: Lifetime in seconds }
+    Problem:
+      description: RFC 9457 problem details
+      type: object
+      required: [type, title, status]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        errors:
+          description: One entry per invalid field
+          type: array
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              field: { type: string }
+              message: { type: string }

@@ -1,0 +1,171 @@
+# Finance App: Architecture and Build Plan
+
+Status: approved. Phase 0 is done except solace-1. Phase 1 starts only when the project owner says so. (2026-12-22)
+
+## 1. Goals
+
+- Track personal finances: accounts, income, expenses, and transfers.
+- V1 features: financial reports, budgets with alerts, recurring transactions.
+- Multi-user, with every user seeing only their own data.
+- Learn microservices in Go and Java/Spring Boot, using REST and Solace.
+
+Not in v1: bank statement import, household sharing, currency conversion, email or push notifications, and account deletion.
+
+## 2. Services
+
+| Service | Language | Port | Owns | Responsibility |
+|---|---|---|---|---|
+| `gateway` | Go | 8000 | nothing | Single entry point: routing, CORS, rate limiting, first token check |
+| `user-service` | Go | 8001 | `user_db` | Registration, login, tokens, profile (currency, timezone) |
+| `ledger-service` | Java | 8002 | `ledger_db` | Accounts, categories, transactions, transfers, recurring rules |
+| `budget-service` | Go | 8003 | `budget_db` | Monthly limits per category, in-app alerts |
+| `report-service` | Java | 8004 | `report_db` | Income statement, category spending, net worth |
+
+`ledger-service` is the source of truth for money. Budget and report keep their own read copies, built from ledger events, so they still answer when the ledger is down.
+
+Recurring transactions live inside `ledger-service`. A separate scheduler service would only need to call back into the ledger for everything it does.
+
+```
+             client
+               | REST
+            gateway
+   +-----------+-----------+------------+
+   |           |           |            |
+ user        ledger      budget       report
+   |          ^   |        ^            ^
+   |  user    |   | ledger |            |
+   +--events--+   +-events-+------------+
+            (all events go through Solace)
+```
+
+Local infrastructure: your existing PostgreSQL container, with a separate database and credentials per service, and one Solace broker run by Docker Compose.
+
+## 3. Communication
+
+**REST** is for anything a client waits on. Paths are versioned (`/api/v1/...`), contracts are OpenAPI files, and errors use the RFC 9457 problem format. Every call has a timeout. Only idempotent calls are retried.
+
+**Solace** is for facts that other services react to. V1 has no synchronous calls between business services, except fetching the token verification keys from `user-service`.
+
+### Topics
+
+Pattern: `finance/{domain}/{entity}/{action}/v{n}`
+
+| Topic | Publisher | Consumers | Purpose |
+|---|---|---|---|
+| `finance/user/account/registered/v1` | user | ledger | Create default categories |
+| `finance/ledger/transaction/{created,updated,deleted}/v1` | ledger | budget, report | Update budget usage and reports |
+| `finance/ledger/account/changed/v1` | ledger | report | Net worth |
+| `finance/ledger/category/changed/v1` | ledger | budget, report | Names and types |
+
+### Queues
+
+One durable queue per consuming service, with topic subscriptions attached:
+
+- `q.ledger.user-events`
+- `q.budget.ledger-events`
+- `q.report.ledger-events`
+
+Each queue has a maximum redelivery count and a dead message queue.
+
+### Delivery rules
+
+- **Transactional outbox:** the publisher saves the event in the same database transaction as the change. A background worker then sends it to Solace and marks it sent once the broker acknowledges it.
+- **Idempotent consumers:** delivery is at least once, so duplicates will happen. Each event has an `eventId`, and consumers record the ones they have handled.
+- **Ordering:** each event carries the full current state and a `version`. Consumers ignore versions older than the one they hold. Deletes leave a tombstone so a late update cannot bring a record back.
+- **Acknowledge last:** a consumer acknowledges only after its own database commit.
+
+## 4. Domain rules
+
+- Money is an integer in minor units plus an ISO 4217 currency code. Never floating point.
+- V1 uses one currency per user, chosen at registration.
+- A transaction date is a calendar date with no time, so it never shifts month with a timezone.
+- Transfers between a user's own accounts are neither income nor expense.
+- Accounts are assets (cash, bank, e-wallet) or liabilities (credit card, loan). Net worth is assets minus liabilities.
+- Creating a transaction accepts an `Idempotency-Key`, so a retry cannot record it twice.
+- A recurring rule can produce only one transaction per date, enforced by a unique constraint.
+- Budget alerts fire once per month at 80% and once at 100%.
+
+## 5. Security
+
+- Passwords are hashed with Argon2id.
+- Access tokens are short-lived RS256 JWTs. Refresh tokens rotate and are stored hashed.
+- Only `user-service` holds the signing key. The others verify using its public keys (JWKS).
+- **Every service verifies the token itself** and does not trust the gateway blindly.
+- User identity comes only from the token, never from a request body or query. Every query filters by user ID.
+- Each service has its own database user and its own Solace user, limited to the topics and queues it needs.
+- Secrets live in an untracked `.env`, with a committed `.env.example`.
+- Logs never contain tokens, passwords, amounts, or transaction descriptions.
+- Local development uses plain HTTP inside Docker. TLS is required before any deployment.
+
+## 6. Your Solace work
+
+You write the Solace code. Everything around it is prepared for you: an interface, the event contracts, the outbox, an in-memory fake, and tests. Each place is marked in code as `TODO(solace-N)`, so searching for `TODO(solace` lists what is left.
+
+| # | Where | Task | What you learn |
+|---|---|---|---|
+| 1 | Broker manager UI ([guide](solace/01-broker-setup.md)) | Create the message VPN, users, queues, and subscriptions. Send a test message with "Try Me!" | VPNs, topics compared with queues, ACLs |
+| 2 | `user-service` (Go) | Connect, and publish `registered` with a persistent publisher | Connections, guaranteed delivery, publish acknowledgement |
+| 3 | `ledger-service` (Java) | Consume `q.ledger.user-events` and create categories | Consumer flows, client acknowledgement, redelivery |
+| 4 | `ledger-service` (Java) | Publish transaction, account, and category events | Publishing from Java, acknowledgement callbacks |
+| 5 | `budget-service` (Go) | Consume `q.budget.ledger-events` | Persistent receivers, wildcard subscriptions |
+| 6 | `report-service` (Java) | Consume `q.report.ledger-events` | Fan-out: one event reaching two queues |
+| 7 | Broker and consumers | Force a failure, then inspect and recover the message from the dead message queue | Poison messages, operations |
+
+Budget and report can be built and tested against the fake, but they only work end to end once tasks 4 to 6 are done.
+
+### Constraints found in the Solace docs
+
+- **The Go API is not supported natively on Windows**, only through WSL2. It wraps a C library using cgo. The Go services will therefore run in Linux containers. The Solace adapter sits behind a `solace` build tag, so all other code still builds and tests directly on Windows.
+- Use a Debian-based Go image. Solace recommends against Go versions newer than 1.22.4 on Alpine.
+- The Solace Spring Boot BOM lists support for Spring Boot 2.2.4 to 4.0.3. Choose the Spring Boot version from that table, not simply the newest release.
+- The broker manager normally uses port 8080, but Jenkins already uses it on this machine. It is published on 8081 instead.
+
+For Java, start with the plain Solace Java starter. The Spring Cloud Stream binder hides most of the concepts you want to learn. Check which one your job uses, because that should decide it.
+
+References:
+- [Go API guide](https://docs.solace.com/API/API-Developer-Guide-Go/Go-API-Dev-Guide.htm)
+- [Go supported environments](https://docs.solace.com/API/API-Developer-Guide-Go/Go-API-supported-Environments.htm)
+- [Solace Spring Boot](https://github.com/SolaceProducts/solace-spring-boot)
+- [Broker on Docker for Windows](https://docs.solace.com/Software-Broker/SW-Broker-Set-Up/Containers/Set-Up-Docker-Container-Windows.htm)
+
+## 7. Repository layout
+
+```
+finance-web/
+  contracts/
+    openapi/          one file per service
+    events/           JSON Schema per event and version
+  infra/              setup script, Compose file for Solace, database init
+  docs/
+  gateway/
+  user-service/
+  ledger-service/
+  budget-service/
+  report-service/
+```
+
+Services share contracts only, never code.
+
+## 8. Build order
+
+Each phase ends with something that runs.
+
+| Phase | Work | Done when |
+|---|---|---|
+| 0. Foundation | Git, service databases, Solace, first contracts | PostgreSQL and Solace are both ready. **You: solace-1** |
+| 1. Identity | `user-service`: register, login, refresh, profile, JWKS, outbox | A user can register, log in, and read their profile. **You: solace-2** |
+| 2. Gateway | Routing, token check, rate limiting, CORS | The phase 1 flow works through port 8000 |
+| 3. Ledger | Accounts, categories, transactions, transfers, outbox | Balances are correct, and a user cannot reach another user's data. **You: solace-3, solace-4** |
+| 4. Recurring | Rules and a daily job | Running the job twice creates no duplicates |
+| 5. Budgets | Limits, usage, alerts | A new expense raises an alert. **You: solace-5** |
+| 6. Reports | Income statement, category spending, net worth | Totals match the ledger. **You: solace-6, solace-7** |
+| 7. Frontend | Choose a framework and build the UI | All v1 features work in the browser |
+
+Testing: unit tests for domain rules, integration tests against a real PostgreSQL container, and contract tests against `contracts/`. From phase 3 on, each service also tests that one user cannot read another's data.
+
+## 9. Open decisions
+
+1. **Second currency:** the default is Indonesian rupiah (IDR), but US dollars (USD) are sometimes used too. The v1 rule of one currency per user does not cover that. Decide before phase 3 whether each account gets its own currency, and how reports then add them up.
+2. **Solace Java API:** does your job use the plain Java API (JCSMP), JMS, or Spring Cloud Stream? Needed before phase 3.
+3. **JDK:** none is installed. Needed before phase 3; the version follows from the Spring Boot choice.
+4. **Frontend framework:** deferred to phase 7.

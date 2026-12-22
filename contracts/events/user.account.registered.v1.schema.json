@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:finance:event:user.account.registered:v1",
+  "title": "User account registered",
+  "description": "Topic: finance/user/account/registered/v1. Published by user-service once per new user. Contains no email address or name, because consumers do not need them.",
+  "type": "object",
+  "required": ["eventId", "eventType", "occurredAt", "data"],
+  "properties": {
+    "eventId": {
+      "description": "Unique per event. Unchanged when the event is redelivered, so consumers use it to detect duplicates.",
+      "type": "string",
+      "format": "uuid"
+    },
+    "eventType": { "const": "user.account.registered.v1" },
+    "occurredAt": { "type": "string", "format": "date-time" },
+    "data": {
+      "type": "object",
+      "required": ["userId", "version", "currency", "timezone"],
+      "properties": {
+        "userId": { "type": "string", "format": "uuid" },
+        "version": {
+          "description": "Version of the user record. Consumers ignore versions older than the one they hold.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "currency": {
+          "description": "ISO 4217 code.",
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "timezone": {
+          "description": "IANA timezone name.",
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}

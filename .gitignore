@@ -1,0 +1,22 @@
+# Secrets
+.env
+*.pem
+*.key
+
+# Go
+/gateway/bin/
+/user-service/bin/
+/budget-service/bin/
+*.test
+*.out
+
+# Java
+target/
+build/
+.gradle/
+
+# Editors and OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

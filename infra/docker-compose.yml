@@ -1,0 +1,39 @@
+# PostgreSQL is not here: the project uses your existing "postgres" container.
+name: finance
+
+services:
+  solace:
+    image: solace/solace-pubsub-standard:10.26.0
+    container_name: finance-solace
+    shm_size: 1g
+    ulimits:
+      core: -1
+      nofile:
+        soft: 2448
+        hard: 1048576
+    environment:
+      username_admin_globalaccesslevel: admin
+      username_admin_password: ${SOLACE_ADMIN_PASSWORD:?run setup.ps1 first}
+      system_scaling_maxconnectioncount: 100
+    # Reachable from this computer only.
+    ports:
+      - "127.0.0.1:8081:8080"    # Broker Manager UI and SEMP (8080 is used by Jenkins)
+      - "127.0.0.1:8008:8008"    # Web messaging, used by "Try Me!"
+      - "127.0.0.1:55554:55555"  # SMF, used by the services
+    volumes:
+      - solace-data:/var/lib/solace
+    healthcheck:
+      # Healthy only when guaranteed messaging is ready, not just when the process is up.
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:5550/health-check/guaranteed-active"]
+      interval: 5s
+      timeout: 5s
+      retries: 6
+      start_period: 180s
+    networks: [finance]
+
+volumes:
+  solace-data:
+
+networks:
+  finance:
+    name: finance
