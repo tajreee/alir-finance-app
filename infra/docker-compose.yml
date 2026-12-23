@@ -60,6 +60,7 @@ services:
       DATABASE_URL: postgres://user_svc:${USER_DB_PASSWORD}@host.docker.internal:5432/user_db?sslmode=disable
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
       JWT_PRIVATE_KEY_FILE: /run/secrets/jwt-private.pem
+      TRUSTED_PROXY: gateway
       SOLACE_HOST: tcp://solace:55555
       SOLACE_VPN: ${SOLACE_VPN}
       SOLACE_USERNAME: user-service
@@ -68,6 +69,18 @@ services:
       - ./secrets/jwt-private.pem:/run/secrets/jwt-private.pem:ro
     ports:
       - "127.0.0.1:8001:8001"
+    networks: [finance]
+
+  # The only service that clients talk to. Started with "dev.ps1 docker" in gateway.
+  gateway:
+    profiles: [app]
+    build: ../gateway
+    container_name: finance-gateway
+    environment:
+      HTTP_ADDR: ":8000"
+      USER_SERVICE_URL: http://user-service:8001
+    ports:
+      - "127.0.0.1:8000:8000"
     networks: [finance]
 
   # Runs the Solace tests, with "dev.ps1 test-solace" in user-service.

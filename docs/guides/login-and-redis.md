@@ -65,7 +65,7 @@ After 15 minutes Redis deletes the counter, and counting starts again. There is 
 
 **If Redis is down,** logins still work, without a limit, and a warning is logged. The alternative would be that nobody can log in because a counter is broken.
 
-**Known gap:** after phase 2 every request arrives through the gateway, so it must pass on the caller's real IP address. When the service runs in Docker, all requests from your computer already share one address.
+**Whose IP address?** Requests arrive through the gateway, which passes on the caller's real address. [The gateway guide](gateway.md) explains how. When the services run in Docker, all requests from your computer share one address.
 
 ### Look inside Redis
 

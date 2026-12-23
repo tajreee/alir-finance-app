@@ -7,6 +7,8 @@ import (
 	"math"
 	"net"
 	"net/http"
+	"net/netip"
+	"slices"
 	"strconv"
 	"time"
 )
@@ -54,12 +56,25 @@ func (d Dependencies) allowed(w http.ResponseWriter, r *http.Request, rule rule,
 	return false
 }
 
-// clientAddress returns the IP address of the caller. Behind the gateway this
-// will be the gateway's address: phase 2 must pass on the real one.
-func clientAddress(r *http.Request) string {
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
+// clientAddress returns the IP address of the caller. Behind the gateway, the
+// connection comes from the gateway, which puts the caller's address in
+// X-Forwarded-For. Anyone can send that header, so it only counts when the
+// request really comes from the gateway.
+func (d Dependencies) clientAddress(r *http.Request) string {
+	sender, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
 		return r.RemoteAddr
 	}
-	return host
+	forwarded, err := netip.ParseAddr(r.Header.Get("X-Forwarded-For"))
+	if err != nil || d.TrustedProxy == "" {
+		return sender
+	}
+	// Looked up every time, because a new gateway container can get a new address.
+	ctx, cancel := context.WithTimeout(r.Context(), time.Second)
+	defer cancel()
+	proxies, err := net.DefaultResolver.LookupHost(ctx, d.TrustedProxy)
+	if err != nil || !slices.Contains(proxies, sender) {
+		return sender
+	}
+	return forwarded.String()
 }

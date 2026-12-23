@@ -23,6 +23,9 @@ type Dependencies struct {
 	Limiter Limiter
 	KeySet  []byte // public keys as a JSON Web Key Set
 	Logger  *slog.Logger
+	// TrustedProxy is the host name or IP address of the gateway. Empty means
+	// that there is none.
+	TrustedProxy string
 }
 
 // NewHandler returns the handler for every route of the service.

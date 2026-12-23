@@ -5,10 +5,11 @@ info:
   description: >
     Registration, login, tokens and profile. Access tokens are RS256 JWTs.
     The refresh token is only ever sent as an HttpOnly cookie, so browser
-    scripts cannot read it.
+    scripts cannot read it. Through the gateway, every request can also be
+    answered with 502 (the service is down) or 504 (it took too long).
 servers:
   - url: http://localhost:8000
-    description: Through the gateway (phase 2)
+    description: Through the gateway, for all clients
   - url: http://localhost:8001
     description: Directly, for local development
 security:
@@ -122,6 +123,9 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '500': { $ref: '#/components/responses/ServerError' }
   /.well-known/jwks.json:
+    servers:
+      - url: http://localhost:8001
+        description: For other services only, not through the gateway
     get:
       tags: [operations]
       operationId: getJwks
@@ -141,6 +145,9 @@ paths:
                     items: { type: object }
         '500': { $ref: '#/components/responses/ServerError' }
   /healthz:
+    servers:
+      - url: http://localhost:8001
+        description: Not through the gateway, which has its own health check
     get:
       tags: [operations]
       operationId: getHealth

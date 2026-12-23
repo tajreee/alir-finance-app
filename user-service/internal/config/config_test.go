@@ -26,13 +26,13 @@ func TestLoadUsesLocalAddressByDefault(t *testing.T) {
 
 func TestLoadReadsAddress(t *testing.T) {
 	values := required()
-	values["HTTP_ADDR"] = ":9000"
+	values["HTTP_ADDR"], values["TRUSTED_PROXY"] = ":9000", "gateway"
 	cfg, err := Load(env(values))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.HTTPAddr != ":9000" {
-		t.Errorf("HTTPAddr = %q", cfg.HTTPAddr)
+	if cfg.HTTPAddr != ":9000" || cfg.TrustedProxy != "gateway" {
+		t.Errorf("HTTPAddr = %q, TrustedProxy = %q", cfg.HTTPAddr, cfg.TrustedProxy)
 	}
 }
 

@@ -177,3 +177,24 @@ func TestKeySet(t *testing.T) {
 		t.Errorf("status = %d, body = %s", response.Code, response.Body)
 	}
 }
+
+func TestClientAddress(t *testing.T) {
+	tests := []struct{ name, proxy, sender, forwarded, want string }{
+		{"direct", "192.0.2.1", "203.0.113.7:1", "", "203.0.113.7"},
+		{"through the gateway", "192.0.2.1", "192.0.2.1:1", "203.0.113.7", "203.0.113.7"},
+		{"gateway by name", "localhost", "127.0.0.1:1", "203.0.113.7", "203.0.113.7"},
+		{"faked by someone else", "192.0.2.1", "192.0.2.2:1", "203.0.113.7", "192.0.2.2"},
+		{"no gateway", "", "192.0.2.1:1", "203.0.113.7", "192.0.2.1"},
+		{"not an address", "192.0.2.1", "192.0.2.1:1", "9.9.9.9, 203.0.113.7", "192.0.2.1"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			request := httptest.NewRequest(http.MethodPost, "/", nil)
+			request.RemoteAddr = tt.sender
+			request.Header.Set("X-Forwarded-For", tt.forwarded)
+			if got := (Dependencies{TrustedProxy: tt.proxy}).clientAddress(request); got != tt.want {
+				t.Errorf("address = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}

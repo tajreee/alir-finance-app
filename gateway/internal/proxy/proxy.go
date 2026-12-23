@@ -1,0 +1,112 @@
+// Package proxy passes requests on to the services behind the gateway.
+package proxy
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net"
+	"net/http"
+	"net/http/httputil"
+	"net/url"
+	"strings"
+	"time"
+)
+
+// Timeout is how long a service may take to answer. It is a little longer than
+// the services' own limit of 10 seconds, so that their error arrives first.
+const Timeout = 12 * time.Second
+
+// NewHandler returns the handler for every route of the gateway. An address
+// that is not listed here is not reachable from outside, even if a service
+// has it. The health check and public keys of a service are left out like that.
+func NewHandler(userService *url.URL, logger *slog.Logger) http.Handler {
+	users := forward("user-service", userService, Timeout, logger)
+
+	mux := http.NewServeMux()
+	mux.Handle("/api/v1/auth/", users)
+	mux.Handle("/api/v1/users/", users)
+	// Only says that the gateway itself works, not the services behind it.
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
+	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
+		writeNotFound(w)
+	})
+	return mux
+}
+
+func writeNotFound(w http.ResponseWriter) {
+	writeProblem(w, http.StatusNotFound, "This address does not exist.")
+}
+
+// forward sends requests to one service and its answers back to the caller.
+func forward(name string, target *url.URL, timeout time.Duration, logger *slog.Logger) http.Handler {
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.Proxy = nil // services are reached directly
+	transport.DialContext = (&net.Dialer{Timeout: 3 * time.Second}).DialContext
+
+	proxy := &httputil.ReverseProxy{
+		Transport: transport,
+		Rewrite: func(r *httputil.ProxyRequest) {
+			r.SetURL(target)
+			// Tells the service who the caller is. The proxy has already
+			// removed any X-Forwarded-For header that the caller sent, so a
+			// caller cannot pretend to have another address.
+			r.SetXForwarded()
+		},
+		ModifyResponse: func(r *http.Response) error {
+			// The path only: a query could contain private data.
+			logger.Info("forwarded", "service", name, "method", r.Request.Method, "path", r.Request.URL.Path, "status", r.StatusCode)
+			return nil
+		},
+		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
+			if errors.Is(err, context.Canceled) {
+				return // the caller has gone, so nobody reads an answer
+			}
+			// The details go to the log only: they contain internal addresses.
+			logger.Error("service did not answer", "service", name, "method", r.Method, "path", r.URL.Path, "error", err)
+			if tookTooLong(err) {
+				writeProblem(w, http.StatusGatewayTimeout, "The service took too long. Please try again later.")
+				return
+			}
+			writeProblem(w, http.StatusBadGateway, "The service is not available. Please try again later.")
+		},
+		ErrorLog: slog.NewLogLogger(logger.Handler(), slog.LevelWarn),
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// "/.." means one level up. Written as %2e%2e it gets past the list of
+		// routes, and a service could then read it as an address not on the list.
+		if strings.Contains(r.URL.Path, "/..") {
+			writeNotFound(w)
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), timeout)
+		defer cancel()
+		proxy.ServeHTTP(w, r.WithContext(ctx))
+	})
+}
+
+// tookTooLong tells a slow service from one that is down. Failing to connect
+// means down, even when it took a while to find out: Docker, for example, does
+// not say immediately that a container is stopped.
+func tookTooLong(err error) bool {
+	var opErr *net.OpError
+	if errors.As(err, &opErr) && opErr.Op == "dial" {
+		return false
+	}
+	var netErr net.Error
+	return errors.As(err, &netErr) && netErr.Timeout() // includes context.DeadlineExceeded
+}
+
+// writeProblem answers with an RFC 9457 error, the same format the services use.
+func writeProblem(w http.ResponseWriter, status int, detail string) {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(struct {
+		Type   string `json:"type"`
+		Title  string `json:"title"`
+		Status int    `json:"status"`
+		Detail string `json:"detail"`
+	}{"about:blank", http.StatusText(status), status, detail})
+}

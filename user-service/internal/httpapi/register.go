@@ -37,7 +37,7 @@ type userResponse struct {
 }
 
 func (d Dependencies) register(w http.ResponseWriter, r *http.Request) {
-	if !d.allowed(w, r, registerPerAddress, clientAddress(r)) {
+	if !d.allowed(w, r, registerPerAddress, d.clientAddress(r)) {
 		return
 	}
 	var body registerRequest

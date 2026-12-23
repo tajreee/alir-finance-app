@@ -47,7 +47,7 @@ try {
     $database = "postgres://user_svc:$($settings['USER_DB_PASSWORD'])@localhost:5432/user_db?sslmode=disable"
     $redis = "redis://:$($settings['REDIS_PASSWORD'])@localhost:6379/0"
     $new = if ($Command -eq 'run') {
-        @{ DATABASE_URL = $database; REDIS_URL = $redis; JWT_PRIVATE_KEY_FILE = $key }
+        @{ DATABASE_URL = $database; REDIS_URL = $redis; JWT_PRIVATE_KEY_FILE = $key; TRUSTED_PROXY = '127.0.0.1' }
     } else {
         @{ TEST_DATABASE_URL = $database; TEST_REDIS_URL = $redis }
     }

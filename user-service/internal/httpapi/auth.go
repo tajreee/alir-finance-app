@@ -35,7 +35,8 @@ type tokenResponse struct {
 }
 
 func (d Dependencies) login(w http.ResponseWriter, r *http.Request) {
-	if !d.allowed(w, r, loginPerAddress, clientAddress(r)) {
+	address := d.clientAddress(r)
+	if !d.allowed(w, r, loginPerAddress, address) {
 		return
 	}
 	var body loginRequest
@@ -53,7 +54,7 @@ func (d Dependencies) login(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, http.StatusBadRequest, "Some fields are invalid.", problems...)
 		return
 	}
-	if !d.allowed(w, r, loginPerAccount, users.NormalizeEmail(body.Email)+" "+clientAddress(r)) {
+	if !d.allowed(w, r, loginPerAccount, users.NormalizeEmail(body.Email)+" "+address) {
 		return
 	}
 
@@ -71,7 +72,7 @@ func (d Dependencies) login(w http.ResponseWriter, r *http.Request) {
 }
 
 func (d Dependencies) refresh(w http.ResponseWriter, r *http.Request) {
-	if !d.allowed(w, r, sessionPerAddress, clientAddress(r)) {
+	if !d.allowed(w, r, sessionPerAddress, d.clientAddress(r)) {
 		return
 	}
 	cookie, err := r.Cookie(refreshCookie)
@@ -98,7 +99,7 @@ func (d Dependencies) refresh(w http.ResponseWriter, r *http.Request) {
 }
 
 func (d Dependencies) logout(w http.ResponseWriter, r *http.Request) {
-	if !d.allowed(w, r, sessionPerAddress, clientAddress(r)) {
+	if !d.allowed(w, r, sessionPerAddress, d.clientAddress(r)) {
 		return
 	}
 	if cookie, err := r.Cookie(refreshCookie); err == nil && cookie.Value != "" {

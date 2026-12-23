@@ -108,7 +108,7 @@ func run(logger *slog.Logger) error {
 	server := &http.Server{
 		Handler: httpapi.NewHandler(httpapi.Dependencies{
 			DB: pool, Users: userService, Auth: authService, Tokens: signer, Limiter: limiter,
-			KeySet: signer.KeySet(), Logger: logger,
+			KeySet: signer.KeySet(), Logger: logger, TrustedProxy: cfg.TrustedProxy,
 		}),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,

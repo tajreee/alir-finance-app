@@ -17,6 +17,7 @@ This is safe to repeat. It generates passwords in `infra/.env`, starts PostgreSQ
 | PostgreSQL | `localhost:5432` | `host.docker.internal:5432` |
 | Redis | `localhost:6379` | `redis:6379` on network `finance` |
 | Solace messaging | `localhost:55554` | `solace:55555` on network `finance` |
+| Gateway, for all API requests | http://localhost:8000 | `gateway:8000` on network `finance` |
 | Solace manager UI | http://localhost:8081 | |
 
 Stop Solace and keep its data with `docker compose -f infra/docker-compose.yml --env-file infra/.env stop`. Adding `-v` to `down` deletes the broker configuration.
@@ -36,3 +37,4 @@ npx -p ajv-cli@5 -p ajv-formats@2 ajv validate --spec=draft2020 -c ajv-formats -
 - [Set up the Solace broker](docs/solace/01-broker-setup.md)
 - [Publish to Solace from Go](docs/solace/02-publish-from-go.md)
 - [How login, tokens, and Redis work](docs/guides/login-and-redis.md)
+- [How the gateway works](docs/guides/gateway.md)

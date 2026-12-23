@@ -15,6 +15,9 @@ type Config struct {
 	RedisURL    string
 	JWTKeyFile  string        // private key that signs access tokens
 	Solace      solace.Config // an empty Host turns publishing off
+	// TrustedProxy is the gateway: the only one that may say on whose behalf
+	// it sends a request.
+	TrustedProxy string
 }
 
 // Load reads settings through getenv, which is os.Getenv outside of tests.
@@ -24,6 +27,8 @@ func Load(getenv func(string) string) (Config, error) {
 		DatabaseURL: getenv("DATABASE_URL"),
 		RedisURL:    getenv("REDIS_URL"),
 		JWTKeyFile:  getenv("JWT_PRIVATE_KEY_FILE"),
+
+		TrustedProxy: getenv("TRUSTED_PROXY"),
 		Solace: solace.Config{
 			Host:     getenv("SOLACE_HOST"),
 			VPN:      getenv("SOLACE_VPN"),
