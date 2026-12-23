@@ -96,3 +96,36 @@ func TestOnlyOneOfManySimultaneousRegistrationsWins(t *testing.T) {
 	}
 	expectRows(t, pool, 1, 1)
 }
+
+func TestFindAndUpdateUser(t *testing.T) {
+	store, _ := newTestStore(t)
+	want, event := newUser("ana@example.com")
+	other, otherEvent := newUser("budi@example.com")
+	if err := errors.Join(store.CreateUser(t.Context(), want, "hash", event), store.CreateUser(t.Context(), other, "hash", otherEvent)); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := store.FindUser(t.Context(), want.ID); err != nil || got != want {
+		t.Errorf("found %+v, error = %v, want %+v", got, err, want)
+	}
+
+	name, zone := "Ana Baru", "Asia/Makassar"
+	want.DisplayName, want.Version = name, 2
+	if got, err := store.UpdateProfile(t.Context(), want.ID, users.ProfileChange{DisplayName: &name}); err != nil || got != want {
+		t.Errorf("updated %+v, error = %v, want %+v", got, err, want)
+	}
+	want.Timezone, want.Version = zone, 3
+	if got, err := store.UpdateProfile(t.Context(), want.ID, users.ProfileChange{Timezone: &zone}); err != nil || got != want {
+		t.Errorf("updated %+v, error = %v, want %+v", got, err, want)
+	}
+	if got, err := store.FindUser(t.Context(), other.ID); err != nil || got != other {
+		t.Errorf("another user changed: %+v, error = %v", got, err)
+	}
+
+	unknown := uuid.NewString()
+	if _, err := store.FindUser(t.Context(), unknown); !errors.Is(err, users.ErrNotFound) {
+		t.Errorf("find unknown: error = %v", err)
+	}
+	if _, err := store.UpdateProfile(t.Context(), unknown, users.ProfileChange{DisplayName: &name}); !errors.Is(err, users.ErrNotFound) {
+		t.Errorf("update unknown: error = %v", err)
+	}
+}

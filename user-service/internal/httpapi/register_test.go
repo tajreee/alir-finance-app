@@ -29,9 +29,16 @@ func (f *fakeRegistrar) Register(_ context.Context, input users.Registration) (u
 		Timezone: input.Timezone, Version: 1, CreatedAt: time.Date(2026, 12, 23, 3, 0, 0, 0, time.UTC)}, nil
 }
 
+func (f *fakeRegistrar) Get(context.Context, string) (users.User, error) {
+	return users.User{}, errors.New("not expected")
+}
+func (f *fakeRegistrar) UpdateProfile(context.Context, string, users.ProfileChange) (users.User, error) {
+	return users.User{}, errors.New("not expected")
+}
+
 const validBody = `{"email":"ana@example.com","password":"a long password","displayName":"Ana","currency":"IDR","timezone":"Asia/Jakarta"}`
 
-func post(registrar Registrar, contentType, body string) (*httptest.ResponseRecorder, string) {
+func post(registrar Users, contentType, body string) (*httptest.ResponseRecorder, string) {
 	var logs bytes.Buffer
 	request := httptest.NewRequest(http.MethodPost, "/api/v1/auth/register", strings.NewReader(body))
 	request.Header.Set("Content-Type", contentType)

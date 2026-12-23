@@ -42,8 +42,8 @@ Plain `go test ./...` also works, but skips the PostgreSQL and Redis tests. Thos
 | `cmd/user-service` | Starts and stops everything |
 | `internal/config` | Reads settings |
 | `internal/httpapi` | HTTP requests and responses |
-| `internal/users` | Rules for user accounts, independent of HTTP and the database |
-| `internal/auth` | Login, refresh, logout, and access tokens. [Guide](../docs/guides/login-and-redis.md) |
+| `internal/users` | Rules for user accounts and profiles, independent of HTTP and the database |
+| `internal/auth` | Login, refresh, logout, and making and checking access tokens. [Guide](../docs/guides/login-and-redis.md) |
 | `internal/ratelimit` | Counts attempts in Redis |
 | `internal/password` | Password hashing with Argon2id |
 | `internal/outbox` | Events waiting to be published, and the worker that sends them |

@@ -1,6 +1,6 @@
 # How login, tokens, and Redis work
 
-This explains step 4 of phase 1: what the code does, why, and where to find it.
+This explains steps 4 and 5 of phase 1: what the code does, why, and where to find it.
 
 ## The idea: two tokens
 
@@ -87,6 +87,35 @@ The end of each key is a hash, so Redis never holds email or IP addresses in rea
 
 `keys` is fine for learning. On a busy production server use `scan`, because `keys` blocks Redis while it searches.
 
+## Using the access token: the profile
+
+The profile is the first part of the API that needs a login:
+
+| Request | What it does |
+|---|---|
+| `GET /api/v1/users/me` | Shows your profile |
+| `PATCH /api/v1/users/me` | Changes your name, your timezone, or both |
+
+The access token goes in a header: `Authorization: Bearer <token>`. What happens then:
+
+```
+request ──> signedIn: is there a token? ── no ──> 401
+                |
+            Verify: signature, expiry, issuer, audience ── wrong ──> 401
+                |
+            user ID from the token ──> getMe or updateMe ──> PostgreSQL
+```
+
+**Why `/users/me` and not `/users/{id}`?** The user ID comes only from the token, so there is no ID in the request that someone could change to see another person's data. The ledger, budget, and report services will follow the same rule.
+
+**Why no database lookup for the token?** The signature proves that we made it, so checking it is only a calculation. The database is needed only for the profile itself.
+
+**Why `PATCH`?** It changes only what you send. In the database this is one `UPDATE` with `COALESCE`, which means "use the new value, or keep the old one if there is none". Two changes at the same moment, one to the name and one to the timezone, therefore cannot undo each other.
+
+**Why can't the currency change?** Existing amounts would become wrong: Rp 50,000 would turn into $50,000.
+
+**The `version` column** goes up by one with every change. It is not in the answer, but events carry it, so other services can ignore old data.
+
 ## Security details worth knowing
 
 **Signing with two keys.** `user-service` signs access tokens with a private key. The other services check them with the public key from `/.well-known/jwks.json`. They can check tokens but not create them. The private key is in `infra/secrets/jwt-private.pem`, is created by `dev.ps1`, and is never committed. If you delete it, a new one is made and everyone needs a new access token.
@@ -111,6 +140,8 @@ Read it in this order:
 | `internal/auth/signer.go` | Makes access tokens |
 | `internal/postgres/sessions.go` | Saves sessions, detects reused tokens |
 | `internal/ratelimit/ratelimit.go` | Counts in Redis |
+| `internal/httpapi/profile.go` | Checks for a token, then shows or changes the profile |
+| `internal/users/profile.go` | The rules for a profile change |
 
 ## Try it
 
@@ -121,7 +152,15 @@ cd %TEMP%
 curl -i -c cookies.txt -H "Content-Type: application/json" -d "{\"email\":\"ana@example.com\",\"password\":\"a long password\"}" http://localhost:8001/api/v1/auth/login
 ```
 
-You get an access token, and `cookies.txt` now holds the refresh cookie. Use it:
+You get an access token, and `cookies.txt` now holds the refresh cookie. Copy the long text after `"accessToken":"`, without the quotes, and use it to see and change your profile:
+
+```bat
+set TOKEN=<paste the access token here>
+curl -i -H "Authorization: Bearer %TOKEN%" http://localhost:8001/api/v1/users/me
+curl -i -X PATCH -H "Authorization: Bearer %TOKEN%" -H "Content-Type: application/json" -d "{\"displayName\":\"New name\"}" http://localhost:8001/api/v1/users/me
+```
+
+Then use the refresh cookie:
 
 ```bat
 curl -i -b cookies.txt -c cookies.txt -X POST http://localhost:8001/api/v1/auth/refresh
@@ -135,3 +174,5 @@ A refresh after the logout gives `401`. Delete the file at the end with `del coo
 1. Copy `cookies.txt` to `old.txt`, refresh once with `cookies.txt`, then refresh with `-b old.txt`. What happens? Now try `cookies.txt` again. Why does that fail too?
 2. Log in with a wrong password 11 times. When does the answer change? Look at the counter in Redis.
 3. Run `docker stop finance-redis` and log in. Does it work? Look at `docker logs --tail 3 finance-user-service`. Then run `docker start finance-redis`.
+4. Change one letter in the middle of the access token and ask for your profile. Why is it refused?
+5. Log out, then ask for your profile with the old access token. Does it still work? The table at the top explains why.

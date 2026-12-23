@@ -10,10 +10,16 @@ import (
 	"github.com/google/uuid"
 )
 
-// Store saves users. It must save the user and the event together or not at
-// all, and return ErrEmailTaken for a duplicate email address.
+// Store saves users.
 type Store interface {
+	// CreateUser must save the user and the event together or not at all, and
+	// return ErrEmailTaken for a duplicate email address.
 	CreateUser(ctx context.Context, user User, passwordHash string, event outbox.Event) error
+	// FindUser returns ErrNotFound for an unknown ID.
+	FindUser(ctx context.Context, id string) (User, error)
+	// UpdateProfile changes only the fields that are set and returns the
+	// result, or ErrNotFound for an unknown ID.
+	UpdateProfile(ctx context.Context, id string, change ProfileChange) (User, error)
 }
 
 // Hasher turns a password into a hash that is safe to store.

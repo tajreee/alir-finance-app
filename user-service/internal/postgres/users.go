@@ -45,3 +45,34 @@ func (s *UserStore) CreateUser(ctx context.Context, user users.User, passwordHas
 	}
 	return err
 }
+
+const userColumns = `id::text, email, display_name, currency, timezone, version, created_at`
+
+// FindUser returns a user by ID.
+func (s *UserStore) FindUser(ctx context.Context, id string) (users.User, error) {
+	return scanUser(s.pool.QueryRow(ctx, `SELECT `+userColumns+` FROM users WHERE id = $1`, id))
+}
+
+// UpdateProfile changes the fields that are set. COALESCE keeps the current
+// value when the new one is NULL. Doing it in one statement means that two
+// simultaneous changes to different fields cannot undo each other.
+func (s *UserStore) UpdateProfile(ctx context.Context, id string, change users.ProfileChange) (users.User, error) {
+	return scanUser(s.pool.QueryRow(ctx, `
+		UPDATE users SET
+			display_name = COALESCE($2, display_name),
+			timezone     = COALESCE($3, timezone),
+			version      = version + 1,
+			updated_at   = now()
+		WHERE id = $1
+		RETURNING `+userColumns, id, change.DisplayName, change.Timezone))
+}
+
+func scanUser(row pgx.Row) (users.User, error) {
+	var u users.User
+	err := row.Scan(&u.ID, &u.Email, &u.DisplayName, &u.Currency, &u.Timezone, &u.Version, &u.CreatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return users.User{}, users.ErrNotFound
+	}
+	u.CreatedAt = u.CreatedAt.UTC()
+	return u, err
+}

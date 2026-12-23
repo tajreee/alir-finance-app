@@ -1,6 +1,6 @@
 # Finance App: Architecture and Build Plan
 
-Status: approved. Phase 0 is complete. Phase 1 started on 2026-12-23 and is built in small steps.
+Status: approved. Phase 0 is complete. Phase 1 (identity) was completed on 2026-12-23. Phase 2 (gateway) is next.
 
 ## 1. Goals
 
@@ -172,3 +172,4 @@ Testing: unit tests for domain rules, integration tests against a real PostgreSQ
 2. **Solace Java API:** does your job use the plain Java API (JCSMP), JMS, or Spring Cloud Stream? Needed before phase 3.
 3. **JDK:** none is installed. Needed before phase 3; the version follows from the Spring Boot choice.
 4. **Frontend framework:** deferred to phase 7.
+5. **Timezone changes:** a user can change their timezone, but only the `registered` event carries it, so other services do not hear about the change. If recurring transactions need the user's timezone, add a `finance/user/account/updated/v1` event before phase 4.

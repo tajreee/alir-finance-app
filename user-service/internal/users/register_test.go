@@ -19,12 +19,24 @@ type fakeStore struct {
 	user  User
 	hash  string
 	event outbox.Event
+
+	change ProfileChange
 }
 
 func (f *fakeStore) CreateUser(_ context.Context, user User, hash string, event outbox.Event) error {
 	f.calls++
 	f.user, f.hash, f.event = user, hash, event
 	return f.err
+}
+
+func (f *fakeStore) FindUser(_ context.Context, id string) (User, error) {
+	return User{ID: id}, f.err
+}
+
+func (f *fakeStore) UpdateProfile(_ context.Context, id string, change ProfileChange) (User, error) {
+	f.calls++
+	f.change = change
+	return User{ID: id}, f.err
 }
 
 type fakeHasher struct{ err error }

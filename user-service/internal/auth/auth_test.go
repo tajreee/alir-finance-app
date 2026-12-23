@@ -189,3 +189,59 @@ func TestSigner(t *testing.T) {
 		}
 	}
 }
+
+func TestVerify(t *testing.T) {
+	signer, err := NewSigner(pemKey(t, 2048))
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := NewSigner(pemKey(t, 2048))
+	if err != nil {
+		t.Fatal(err)
+	}
+	claims := func(change func(*jwt.RegisteredClaims)) jwt.RegisteredClaims {
+		c := jwt.RegisteredClaims{Issuer: Issuer, Audience: jwt.ClaimStrings{Audience}, Subject: "user-1",
+			ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour))}
+		change(&c)
+		return c
+	}
+	same := func(*jwt.RegisteredClaims) {}
+	sign := func(method jwt.SigningMethod, key any, c jwt.RegisteredClaims) string {
+		token, err := jwt.NewWithClaims(method, c).SignedString(key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return token
+	}
+	good, err := signer.Sign("user-1", time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if id, err := signer.Verify(good); err != nil || id != "user-1" {
+		t.Fatalf("user = %q, error = %v", id, err)
+	}
+
+	// The classic attack: use the public key, which everyone has, as a shared secret.
+	publicKey, err := x509.MarshalPKIXPublicKey(&signer.key.PublicKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	expired, err := signer.Sign("user-1", time.Now().Add(-AccessLifetime-time.Second))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, token := range map[string]string{
+		"nonsense":        "nonsense",
+		"expired":         expired,
+		"other key":       sign(jwt.SigningMethodRS256, other.key, claims(same)),
+		"no signature":    sign(jwt.SigningMethodNone, jwt.UnsafeAllowNoneSignatureType, claims(same)),
+		"public key HMAC": sign(jwt.SigningMethodHS256, publicKey, claims(same)),
+		"other issuer":    sign(jwt.SigningMethodRS256, signer.key, claims(func(c *jwt.RegisteredClaims) { c.Issuer = "x" })),
+		"other audience":  sign(jwt.SigningMethodRS256, signer.key, claims(func(c *jwt.RegisteredClaims) { c.Audience = nil })),
+		"never expires":   sign(jwt.SigningMethodRS256, signer.key, claims(func(c *jwt.RegisteredClaims) { c.ExpiresAt = nil })),
+	} {
+		if id, err := signer.Verify(token); !errors.Is(err, ErrInvalidToken) || id != "" {
+			t.Errorf("%s: user = %q, error = %v", name, id, err)
+		}
+	}
+}

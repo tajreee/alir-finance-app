@@ -17,8 +17,9 @@ type Pinger interface {
 // Dependencies is everything the handlers need.
 type Dependencies struct {
 	DB      Pinger
-	Users   Registrar
+	Users   Users
 	Auth    Authenticator
+	Tokens  TokenVerifier
 	Limiter Limiter
 	KeySet  []byte // public keys as a JSON Web Key Set
 	Logger  *slog.Logger
@@ -33,6 +34,8 @@ func NewHandler(d Dependencies) http.Handler {
 	mux.HandleFunc("POST /api/v1/auth/login", d.login)
 	mux.HandleFunc("POST /api/v1/auth/refresh", d.refresh)
 	mux.HandleFunc("POST /api/v1/auth/logout", d.logout)
+	mux.HandleFunc("GET /api/v1/users/me", d.signedIn(d.getMe))
+	mux.HandleFunc("PATCH /api/v1/users/me", d.signedIn(d.updateMe))
 	return mux
 }
 

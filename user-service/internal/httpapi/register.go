@@ -12,9 +12,11 @@ import (
 	"finance/user-service/internal/users"
 )
 
-// Registrar creates users. The real one is users.Service.
-type Registrar interface {
+// Users manages user accounts. The real one is users.Service.
+type Users interface {
 	Register(ctx context.Context, input users.Registration) (users.User, error)
+	Get(ctx context.Context, id string) (users.User, error)
+	UpdateProfile(ctx context.Context, id string, change users.ProfileChange) (users.User, error)
 }
 
 type registerRequest struct {
@@ -51,20 +53,28 @@ func (d Dependencies) register(w http.ResponseWriter, r *http.Request) {
 	case err == nil:
 		// Log the ID only. The email address is personal data.
 		d.Logger.InfoContext(ctx, "user registered", "user_id", user.ID)
-		writeJSON(w, http.StatusCreated, "application/json", userResponse{
-			user.ID, user.Email, user.DisplayName, user.Currency, user.Timezone, user.CreatedAt,
-		})
+		writeUser(w, http.StatusCreated, user)
 	case errors.As(err, &invalid):
-		fields := make([]fieldProblem, len(invalid.Fields))
-		for i, f := range invalid.Fields {
-			fields[i] = fieldProblem(f)
-		}
-		writeProblem(w, http.StatusBadRequest, "Some fields are invalid.", fields...)
+		writeInvalidFields(w, invalid)
 	case errors.Is(err, users.ErrEmailTaken):
 		writeProblem(w, http.StatusConflict, "This email address is already registered.")
 	default:
 		d.internalError(w, r, "registration failed", err)
 	}
+}
+
+func writeUser(w http.ResponseWriter, status int, user users.User) {
+	writeJSON(w, status, "application/json", userResponse{
+		user.ID, user.Email, user.DisplayName, user.Currency, user.Timezone, user.CreatedAt,
+	})
+}
+
+func writeInvalidFields(w http.ResponseWriter, invalid *users.ValidationError) {
+	fields := make([]fieldProblem, len(invalid.Fields))
+	for i, f := range invalid.Fields {
+		fields[i] = fieldProblem(f)
+	}
+	writeProblem(w, http.StatusBadRequest, "Some fields are invalid.", fields...)
 }
 
 // readJSON decodes exactly one JSON object with only known fields. If that

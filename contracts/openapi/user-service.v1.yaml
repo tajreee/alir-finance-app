@@ -101,6 +101,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/User' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/ServerError' }
     patch:
       tags: [users]
       operationId: updateMe
@@ -119,6 +120,7 @@ paths:
               schema: { $ref: '#/components/schemas/User' }
         '400': { $ref: '#/components/responses/InvalidRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/ServerError' }
   /.well-known/jwks.json:
     get:
       tags: [operations]
@@ -174,6 +176,10 @@ components:
           schema: { $ref: '#/components/schemas/Problem' }
     Unauthorized:
       description: The token is missing, invalid or expired
+      headers:
+        WWW-Authenticate:
+          description: Bearer. Only sent when an access token is needed, not for the refresh cookie.
+          schema: { type: string }
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }

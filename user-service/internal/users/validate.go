@@ -12,6 +12,12 @@ import (
 	"golang.org/x/text/currency"
 )
 
+// Messages that registration and profile changes share.
+const (
+	displayNameRule = "must be 1 to 100 characters long, without control characters"
+	timezoneRule    = "must be a timezone name such as Asia/Jakarta"
+)
+
 var currencyCode = regexp.MustCompile(`^[A-Z]{3}$`)
 
 // NormalizeEmail returns the form in which addresses are stored and compared.
@@ -33,11 +39,9 @@ func (r Registration) normalize() (Registration, error) {
 	// The password is not trimmed: spaces are allowed and count.
 	n := utf8.RuneCountInString(r.Password)
 	check(n >= 12 && n <= 128, "password", "must be 12 to 128 characters long")
-	n = utf8.RuneCountInString(r.DisplayName)
-	check(n >= 1 && n <= 100 && !strings.ContainsFunc(r.DisplayName, unicode.IsControl),
-		"displayName", "must be 1 to 100 characters long, without control characters")
+	check(validDisplayName(r.DisplayName), "displayName", displayNameRule)
 	check(validCurrency(r.Currency), "currency", "must be an ISO 4217 code such as IDR or USD")
-	check(validTimezone(r.Timezone), "timezone", "must be a timezone name such as Asia/Jakarta")
+	check(validTimezone(r.Timezone), "timezone", timezoneRule)
 
 	if problems != nil {
 		return Registration{}, &ValidationError{problems}
@@ -52,6 +56,11 @@ func validEmail(s string) bool {
 	// ParseAddress also accepts "Name <a@b.c>", so compare with the input.
 	address, err := mail.ParseAddress(s)
 	return err == nil && address.Address == s
+}
+
+func validDisplayName(s string) bool {
+	n := utf8.RuneCountInString(s)
+	return n >= 1 && n <= 100 && !strings.ContainsFunc(s, unicode.IsControl)
 }
 
 func validCurrency(s string) bool {

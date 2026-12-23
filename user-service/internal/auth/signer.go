@@ -23,7 +23,11 @@ const (
 	Audience = "finance-api"
 )
 
-// Signer makes access tokens. Only this service has the private key. Everyone
+// ErrInvalidToken means an access token is expired, forged or meant for
+// something else.
+var ErrInvalidToken = errors.New("access token is not valid")
+
+// Signer makes and checks access tokens. Only this service has the private key. Everyone
 // else checks tokens with the public key from KeySet, and cannot make them.
 type Signer struct {
 	key    *rsa.PrivateKey
@@ -74,4 +78,20 @@ func (s *Signer) Sign(userID string, now time.Time) (string, error) {
 		return "", fmt.Errorf("sign access token: %w", err)
 	}
 	return signed, nil
+}
+
+// Verify checks an access token and returns the ID of its user. Other services
+// do the same with the public key from KeySet.
+func (s *Signer) Verify(token string) (userID string, err error) {
+	var claims jwt.RegisteredClaims
+	_, err = jwt.ParseWithClaims(token, &claims,
+		func(*jwt.Token) (any, error) { return &s.key.PublicKey, nil },
+		// Without this, the token itself could choose how it is checked. An
+		// attacker would pick "none".
+		jwt.WithValidMethods([]string{jwt.SigningMethodRS256.Alg()}),
+		jwt.WithIssuer(Issuer), jwt.WithAudience(Audience), jwt.WithExpirationRequired())
+	if err != nil {
+		return "", fmt.Errorf("%w: %w", ErrInvalidToken, err)
+	}
+	return claims.Subject, nil
 }
