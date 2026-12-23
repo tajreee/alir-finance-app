@@ -31,8 +31,46 @@ services:
       start_period: 180s
     networks: [finance]
 
+  # Started with "dev.ps1 docker" in user-service.
+  user-service:
+    profiles: [app]
+    build: ../user-service
+    container_name: finance-user-service
+    environment:
+      HTTP_ADDR: ":8001"
+      # Unencrypted, which is acceptable only because the database is on this computer.
+      DATABASE_URL: postgres://user_svc:${USER_DB_PASSWORD}@host.docker.internal:5432/user_db?sslmode=disable
+      SOLACE_HOST: tcp://solace:55555
+      SOLACE_VPN: ${SOLACE_VPN}
+      SOLACE_USERNAME: user-service
+      SOLACE_PASSWORD: ${SOLACE_USER_SERVICE_PASSWORD}
+    ports:
+      - "127.0.0.1:8001:8001"
+    networks: [finance]
+
+  # Runs the tests for TODO(solace-2), with "dev.ps1 test-solace" in user-service.
+  user-service-solace-test:
+    profiles: [test]
+    image: golang:1.26-bookworm
+    working_dir: /src
+    command: go test -tags solace -count=1 -v ./internal/solace
+    environment:
+      SOLACE_HOST: tcp://solace:55555
+      SOLACE_VPN: ${SOLACE_VPN}
+      SOLACE_USERNAME: user-service
+      SOLACE_PASSWORD: ${SOLACE_USER_SERVICE_PASSWORD}
+      SOLACE_SEMP_URL: http://solace:8080
+      SOLACE_ADMIN_PASSWORD: ${SOLACE_ADMIN_PASSWORD}
+    volumes:
+      - ../user-service:/src:ro
+      - go-modules:/go/pkg/mod
+      - go-build:/root/.cache/go-build
+    networks: [finance]
+
 volumes:
   solace-data:
+  go-modules:
+  go-build:
 
 networks:
   finance:

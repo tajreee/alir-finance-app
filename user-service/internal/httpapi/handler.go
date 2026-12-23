@@ -15,9 +15,10 @@ type Pinger interface {
 }
 
 // NewHandler returns the handler for every route of the service.
-func NewHandler(db Pinger, logger *slog.Logger) http.Handler {
+func NewHandler(db Pinger, registrar Registrar, logger *slog.Logger) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", health(db, logger))
+	mux.HandleFunc("POST /api/v1/auth/register", register(registrar, logger))
 	return mux
 }
 

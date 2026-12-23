@@ -104,7 +104,7 @@ You write the Solace code. Everything around it is prepared for you: an interfac
 | # | Where | Task | What you learn |
 |---|---|---|---|
 | 1 | Broker manager UI ([guide](solace/01-broker-setup.md)) | Create the message VPN, users, queues, and subscriptions. Send a test message with "Try Me!" | VPNs, topics compared with queues, ACLs |
-| 2 | `user-service` (Go) | Connect, and publish `registered` with a persistent publisher | Connections, guaranteed delivery, publish acknowledgement |
+| 2 | `user-service` (Go, [guide](solace/02-publish-from-go.md)) | Connect, and publish `registered` with a persistent publisher | Connections, guaranteed delivery, publish acknowledgement |
 | 3 | `ledger-service` (Java) | Consume `q.ledger.user-events` and create categories | Consumer flows, client acknowledgement, redelivery |
 | 4 | `ledger-service` (Java) | Publish transaction, account, and category events | Publishing from Java, acknowledgement callbacks |
 | 5 | `budget-service` (Go) | Consume `q.budget.ledger-events` | Persistent receivers, wildcard subscriptions |

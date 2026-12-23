@@ -24,7 +24,7 @@ func TestHealth(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			handler := NewHandler(fakeDB{tt.dbErr}, slog.New(slog.DiscardHandler))
+			handler := NewHandler(fakeDB{tt.dbErr}, nil, slog.New(slog.DiscardHandler))
 			response := httptest.NewRecorder()
 			handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/healthz", nil))
 

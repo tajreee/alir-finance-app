@@ -1,12 +1,18 @@
 // Package config reads the service settings from environment variables.
 package config
 
-import "errors"
+import (
+	"errors"
 
-// Config holds everything the service needs to start.
+	"finance/user-service/internal/solace"
+)
+
+// Config holds everything the service needs to start. It contains passwords:
+// never log it.
 type Config struct {
 	HTTPAddr    string
-	DatabaseURL string // contains a password: never log it
+	DatabaseURL string
+	Solace      solace.Config // an empty Host turns publishing off
 }
 
 // Load reads settings through getenv, which is os.Getenv outside of tests.
@@ -14,6 +20,12 @@ func Load(getenv func(string) string) (Config, error) {
 	cfg := Config{
 		HTTPAddr:    getenv("HTTP_ADDR"),
 		DatabaseURL: getenv("DATABASE_URL"),
+		Solace: solace.Config{
+			Host:     getenv("SOLACE_HOST"),
+			VPN:      getenv("SOLACE_VPN"),
+			Username: getenv("SOLACE_USERNAME"),
+			Password: getenv("SOLACE_PASSWORD"),
+		},
 	}
 	if cfg.HTTPAddr == "" {
 		// Local by default. A container sets ":8001" to accept outside traffic.
@@ -21,6 +33,9 @@ func Load(getenv func(string) string) (Config, error) {
 	}
 	if cfg.DatabaseURL == "" {
 		return Config{}, errors.New("DATABASE_URL is required")
+	}
+	if s := cfg.Solace; s.Host != "" && (s.VPN == "" || s.Username == "" || s.Password == "") {
+		return Config{}, errors.New("SOLACE_HOST also needs SOLACE_VPN, SOLACE_USERNAME and SOLACE_PASSWORD")
 	}
 	return cfg, nil
 }

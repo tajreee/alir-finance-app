@@ -1,11 +1,30 @@
 # Runs or tests the service with the settings from infra\.env.
-#   powershell -ExecutionPolicy Bypass -File dev.ps1 run
-#   powershell -ExecutionPolicy Bypass -File dev.ps1 test
-param([ValidateSet('run', 'test')][string]$Command = 'run')
+#   powershell -ExecutionPolicy Bypass -File dev.ps1 run          on Windows, without Solace
+#   powershell -ExecutionPolicy Bypass -File dev.ps1 test         all tests except the Solace ones
+#   powershell -ExecutionPolicy Bypass -File dev.ps1 test-solace  tests for TODO(solace-2), in Linux
+#   powershell -ExecutionPolicy Bypass -File dev.ps1 docker       build and start in Linux, with Solace
+param([ValidateSet('run', 'test', 'test-solace', 'docker')][string]$Command = 'run')
 $ErrorActionPreference = 'Stop'
 
-$envFile = Join-Path $PSScriptRoot '..\infra\.env'
+$infra = Join-Path $PSScriptRoot '..\infra'
+$envFile = Join-Path $infra '.env'
 if (-not (Test-Path $envFile)) { throw 'infra\.env is missing. Run infra\setup.ps1 first.' }
+
+if ($Command -in 'test-solace', 'docker') {
+    $compose = 'compose', '--env-file', $envFile, '-f', (Join-Path $infra 'docker-compose.yml')
+    if ($Command -eq 'test-solace') {
+        docker @compose --profile test run --rm user-service-solace-test
+        exit $LASTEXITCODE
+    }
+    docker @compose --profile app up -d --build user-service
+    if ($LASTEXITCODE -eq 0) {
+        Write-Host 'Started on http://127.0.0.1:8001'
+        Write-Host 'Follow the log: docker logs -f finance-user-service'
+        Write-Host 'Stop it:        docker stop finance-user-service'
+    }
+    exit $LASTEXITCODE
+}
+
 $password = $null
 foreach ($line in [IO.File]::ReadAllLines($envFile)) {
     if ($line -match '^USER_DB_PASSWORD=(.+)$') { $password = $Matches[1] }

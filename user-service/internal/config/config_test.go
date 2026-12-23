@@ -31,3 +31,15 @@ func TestLoadRequiresDatabaseURL(t *testing.T) {
 		t.Fatal("expected an error when DATABASE_URL is missing")
 	}
 }
+
+func TestLoadRequiresCompleteSolaceSettings(t *testing.T) {
+	values := map[string]string{"DATABASE_URL": "postgres://db", "SOLACE_HOST": "tcp://solace:55555", "SOLACE_VPN": "finance", "SOLACE_USERNAME": "user-service"}
+	if _, err := Load(env(values)); err == nil {
+		t.Error("expected an error when SOLACE_PASSWORD is missing")
+	}
+	values["SOLACE_PASSWORD"] = "secret"
+	cfg, err := Load(env(values))
+	if err != nil || cfg.Solace.Password != "secret" {
+		t.Errorf("Solace = %+v, error = %v", cfg.Solace, err)
+	}
+}

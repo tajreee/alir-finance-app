@@ -10,12 +10,17 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
 	"finance/user-service/internal/config"
 	"finance/user-service/internal/httpapi"
+	"finance/user-service/internal/outbox"
+	"finance/user-service/internal/password"
 	"finance/user-service/internal/postgres"
+	"finance/user-service/internal/solace"
+	"finance/user-service/internal/users"
 )
 
 func main() {
@@ -49,13 +54,38 @@ func run(logger *slog.Logger) error {
 	}
 	logger.Info("database ready", "migrations_applied", applied)
 
+	// Four hashes at a time use at most about 80 MiB of memory.
+	userService := users.NewService(postgres.NewUserStore(pool), password.NewHasher(4))
+
+	// The worker stops before the database closes, because defers run in reverse.
+	var workers sync.WaitGroup
+	defer workers.Wait()
+	workerCtx, stopWorker := context.WithCancel(ctx)
+	defer stopWorker()
+	if cfg.Solace.Host == "" {
+		logger.Warn("SOLACE_HOST is not set, so events stay in the outbox")
+	} else {
+		worker := &outbox.Worker{
+			Queue:  postgres.NewOutbox(pool),
+			Logger: logger,
+			Connect: func(ctx context.Context) (outbox.Publisher, error) {
+				publisher, err := solace.Connect(ctx, cfg.Solace)
+				if err != nil {
+					return nil, fmt.Errorf("connect to Solace: %w", err)
+				}
+				return publisher, nil
+			},
+		}
+		workers.Go(func() { worker.Run(workerCtx) })
+	}
+
 	// Listen before serving, so a port that is already in use fails immediately.
 	listener, err := net.Listen("tcp", cfg.HTTPAddr)
 	if err != nil {
 		return fmt.Errorf("listen: %w", err)
 	}
 	server := &http.Server{
-		Handler:           httpapi.NewHandler(pool, logger),
+		Handler:           httpapi.NewHandler(pool, userService, logger),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      15 * time.Second,
