@@ -1,13 +1,21 @@
 package config
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
+
+// required returns the settings without which the service cannot start.
+func required() map[string]string {
+	return map[string]string{"DATABASE_URL": "postgres://db", "REDIS_URL": "redis://cache", "JWT_PRIVATE_KEY_FILE": "key.pem"}
+}
 
 func env(values map[string]string) func(string) string {
 	return func(name string) string { return values[name] }
 }
 
 func TestLoadUsesLocalAddressByDefault(t *testing.T) {
-	cfg, err := Load(env(map[string]string{"DATABASE_URL": "postgres://db"}))
+	cfg, err := Load(env(required()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -17,7 +25,9 @@ func TestLoadUsesLocalAddressByDefault(t *testing.T) {
 }
 
 func TestLoadReadsAddress(t *testing.T) {
-	cfg, err := Load(env(map[string]string{"DATABASE_URL": "postgres://db", "HTTP_ADDR": ":9000"}))
+	values := required()
+	values["HTTP_ADDR"] = ":9000"
+	cfg, err := Load(env(values))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -26,14 +36,19 @@ func TestLoadReadsAddress(t *testing.T) {
 	}
 }
 
-func TestLoadRequiresDatabaseURL(t *testing.T) {
-	if _, err := Load(env(nil)); err == nil {
-		t.Fatal("expected an error when DATABASE_URL is missing")
+func TestLoadNamesMissingSettings(t *testing.T) {
+	for name := range required() {
+		values := required()
+		delete(values, name)
+		if _, err := Load(env(values)); err == nil || !strings.Contains(err.Error(), name) {
+			t.Errorf("without %s: error = %v", name, err)
+		}
 	}
 }
 
 func TestLoadRequiresCompleteSolaceSettings(t *testing.T) {
-	values := map[string]string{"DATABASE_URL": "postgres://db", "SOLACE_HOST": "tcp://solace:55555", "SOLACE_VPN": "finance", "SOLACE_USERNAME": "user-service"}
+	values := required()
+	values["SOLACE_HOST"], values["SOLACE_VPN"], values["SOLACE_USERNAME"] = "tcp://solace:55555", "finance", "user-service"
 	if _, err := Load(env(values)); err == nil {
 		t.Error("expected an error when SOLACE_PASSWORD is missing")
 	}

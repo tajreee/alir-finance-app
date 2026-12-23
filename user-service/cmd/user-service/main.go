@@ -14,11 +14,13 @@ import (
 	"syscall"
 	"time"
 
+	"finance/user-service/internal/auth"
 	"finance/user-service/internal/config"
 	"finance/user-service/internal/httpapi"
 	"finance/user-service/internal/outbox"
 	"finance/user-service/internal/password"
 	"finance/user-service/internal/postgres"
+	"finance/user-service/internal/ratelimit"
 	"finance/user-service/internal/solace"
 	"finance/user-service/internal/users"
 )
@@ -41,6 +43,20 @@ func run(logger *slog.Logger) error {
 		return err
 	}
 
+	key, err := os.ReadFile(cfg.JWTKeyFile)
+	if err != nil {
+		return fmt.Errorf("read token signing key: %w", err)
+	}
+	signer, err := auth.NewSigner(key)
+	if err != nil {
+		return err
+	}
+	limiter, err := ratelimit.New(cfg.RedisURL)
+	if err != nil {
+		return err
+	}
+	defer limiter.Close()
+
 	startCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	pool, err := postgres.Connect(startCtx, cfg.DatabaseURL)
@@ -55,7 +71,12 @@ func run(logger *slog.Logger) error {
 	logger.Info("database ready", "migrations_applied", applied)
 
 	// Four hashes at a time use at most about 80 MiB of memory.
-	userService := users.NewService(postgres.NewUserStore(pool), password.NewHasher(4))
+	hasher := password.NewHasher(4)
+	userService := users.NewService(postgres.NewUserStore(pool), hasher)
+	authService, err := auth.NewService(startCtx, postgres.NewSessionStore(pool), hasher, signer)
+	if err != nil {
+		return err
+	}
 
 	// The worker stops before the database closes, because defers run in reverse.
 	var workers sync.WaitGroup
@@ -85,7 +106,9 @@ func run(logger *slog.Logger) error {
 		return fmt.Errorf("listen: %w", err)
 	}
 	server := &http.Server{
-		Handler:           httpapi.NewHandler(pool, userService, logger),
+		Handler: httpapi.NewHandler(httpapi.Dependencies{
+			DB: pool, Users: userService, Auth: authService, Limiter: limiter, KeySet: signer.KeySet(), Logger: logger,
+		}),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      15 * time.Second,

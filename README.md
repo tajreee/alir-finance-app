@@ -10,11 +10,12 @@ You need Docker Desktop running and a PostgreSQL container. Its name is set by `
 powershell -ExecutionPolicy Bypass -File infra\setup.ps1
 ```
 
-This is safe to repeat. It generates passwords in `infra/.env`, starts PostgreSQL, creates one database per service, and starts Solace.
+This is safe to repeat. It generates passwords in `infra/.env`, starts PostgreSQL, creates one database per service, and starts Redis and Solace. Run it again after pulling changes, because it also adds new settings.
 
 | What | From Windows | From a container |
 |---|---|---|
 | PostgreSQL | `localhost:5432` | `host.docker.internal:5432` |
+| Redis | `localhost:6379` | `redis:6379` on network `finance` |
 | Solace messaging | `localhost:55554` | `solace:55555` on network `finance` |
 | Solace manager UI | http://localhost:8081 | |
 
@@ -30,6 +31,8 @@ npx @redocly/cli lint openapi/user-service.v1.yaml
 npx -p ajv-cli@5 -p ajv-formats@2 ajv validate --spec=draft2020 -c ajv-formats -s events/user.account.registered.v1.schema.json -d events/examples/user.account.registered.v1.json
 ```
 
-## Solace tasks
+## Guides
 
-Search the repository for `TODO(solace` to see what is left. Start with [solace-1](docs/solace/01-broker-setup.md).
+- [Set up the Solace broker](docs/solace/01-broker-setup.md)
+- [Publish to Solace from Go](docs/solace/02-publish-from-go.md)
+- [How login, tokens, and Redis work](docs/guides/login-and-redis.md)

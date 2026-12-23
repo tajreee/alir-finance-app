@@ -36,7 +36,7 @@ func post(registrar Registrar, contentType, body string) (*httptest.ResponseReco
 	request := httptest.NewRequest(http.MethodPost, "/api/v1/auth/register", strings.NewReader(body))
 	request.Header.Set("Content-Type", contentType)
 	response := httptest.NewRecorder()
-	NewHandler(fakeDB{}, registrar, slog.New(slog.NewJSONHandler(&logs, nil))).ServeHTTP(response, request)
+	NewHandler(Dependencies{Users: registrar, Limiter: &fakeLimiter{}, Logger: slog.New(slog.NewJSONHandler(&logs, nil))}).ServeHTTP(response, request)
 	return response, logs.String()
 }
 

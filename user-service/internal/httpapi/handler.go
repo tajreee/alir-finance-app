@@ -14,24 +14,44 @@ type Pinger interface {
 	Ping(ctx context.Context) error
 }
 
+// Dependencies is everything the handlers need.
+type Dependencies struct {
+	DB      Pinger
+	Users   Registrar
+	Auth    Authenticator
+	Limiter Limiter
+	KeySet  []byte // public keys as a JSON Web Key Set
+	Logger  *slog.Logger
+}
+
 // NewHandler returns the handler for every route of the service.
-func NewHandler(db Pinger, registrar Registrar, logger *slog.Logger) http.Handler {
+func NewHandler(d Dependencies) http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /healthz", health(db, logger))
-	mux.HandleFunc("POST /api/v1/auth/register", register(registrar, logger))
+	mux.HandleFunc("GET /healthz", d.health)
+	mux.HandleFunc("GET /.well-known/jwks.json", d.keySet)
+	mux.HandleFunc("POST /api/v1/auth/register", d.register)
+	mux.HandleFunc("POST /api/v1/auth/login", d.login)
+	mux.HandleFunc("POST /api/v1/auth/refresh", d.refresh)
+	mux.HandleFunc("POST /api/v1/auth/logout", d.logout)
 	return mux
 }
 
-func health(db Pinger, logger *slog.Logger) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
-		defer cancel()
-		if err := db.Ping(ctx); err != nil {
-			// The details go to the log only, not to whoever is calling.
-			logger.ErrorContext(ctx, "health check failed", "error", err)
-			w.WriteHeader(http.StatusServiceUnavailable)
-			return
-		}
-		w.WriteHeader(http.StatusOK)
+func (d Dependencies) health(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+	defer cancel()
+	if err := d.DB.Ping(ctx); err != nil {
+		// The details go to the log only, not to whoever is calling.
+		d.Logger.ErrorContext(ctx, "health check failed", "error", err)
+		w.WriteHeader(http.StatusServiceUnavailable)
+		return
 	}
+	w.WriteHeader(http.StatusOK)
+}
+
+// keySet lets other services check access tokens without calling this service
+// for every request.
+func (d Dependencies) keySet(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "public, max-age=300")
+	_, _ = w.Write(d.KeySet)
 }

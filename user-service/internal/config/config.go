@@ -12,6 +12,8 @@ import (
 type Config struct {
 	HTTPAddr    string
 	DatabaseURL string
+	RedisURL    string
+	JWTKeyFile  string        // private key that signs access tokens
 	Solace      solace.Config // an empty Host turns publishing off
 }
 
@@ -20,6 +22,8 @@ func Load(getenv func(string) string) (Config, error) {
 	cfg := Config{
 		HTTPAddr:    getenv("HTTP_ADDR"),
 		DatabaseURL: getenv("DATABASE_URL"),
+		RedisURL:    getenv("REDIS_URL"),
+		JWTKeyFile:  getenv("JWT_PRIVATE_KEY_FILE"),
 		Solace: solace.Config{
 			Host:     getenv("SOLACE_HOST"),
 			VPN:      getenv("SOLACE_VPN"),
@@ -31,8 +35,8 @@ func Load(getenv func(string) string) (Config, error) {
 		// Local by default. A container sets ":8001" to accept outside traffic.
 		cfg.HTTPAddr = "127.0.0.1:8001"
 	}
-	if cfg.DatabaseURL == "" {
-		return Config{}, errors.New("DATABASE_URL is required")
+	if cfg.DatabaseURL == "" || cfg.RedisURL == "" || cfg.JWTKeyFile == "" {
+		return Config{}, errors.New("DATABASE_URL, REDIS_URL and JWT_PRIVATE_KEY_FILE are required")
 	}
 	if s := cfg.Solace; s.Host != "" && (s.VPN == "" || s.Username == "" || s.Password == "") {
 		return Config{}, errors.New("SOLACE_HOST also needs SOLACE_VPN, SOLACE_USERNAME and SOLACE_PASSWORD")

@@ -38,7 +38,9 @@ Recurring transactions live inside `ledger-service`. A separate scheduler servic
             (all events go through Solace)
 ```
 
-Local infrastructure: your existing PostgreSQL container, with a separate database and credentials per service, and one Solace broker run by Docker Compose.
+Local infrastructure: your existing PostgreSQL container, with a separate database and credentials per service, and one Redis and one Solace broker run by Docker Compose.
+
+Redis holds only data that may be lost, such as counters that limit login attempts. Anything that must survive a restart is stored in PostgreSQL.
 
 ## 3. Communication
 
@@ -88,7 +90,8 @@ Each queue has a maximum redelivery count and a dead message queue.
 ## 5. Security
 
 - Passwords are hashed with Argon2id.
-- Access tokens are short-lived RS256 JWTs. Refresh tokens rotate and are stored hashed.
+- Access tokens are short-lived RS256 JWTs. Refresh tokens rotate and are stored hashed. Using one twice ends the session.
+- Login, registration, and token refresh are rate limited, with counters in Redis.
 - Only `user-service` holds the signing key. The others verify using its public keys (JWKS).
 - **Every service verifies the token itself** and does not trust the gateway blindly.
 - User identity comes only from the token, never from a request body or query. Every query filters by user ID.
@@ -97,9 +100,9 @@ Each queue has a maximum redelivery count and a dead message queue.
 - Logs never contain tokens, passwords, amounts, or transaction descriptions.
 - Local development uses plain HTTP inside Docker. TLS is required before any deployment.
 
-## 6. Your Solace work
+## 6. Solace work
 
-You write the Solace code. Everything around it is prepared for you: an interface, the event contracts, the outbox, an in-memory fake, and tests. Each place is marked in code as `TODO(solace-N)`, so searching for `TODO(solace` lists what is left.
+You did tasks 1 and 2 yourself. From task 3 on, the code is written for you, together with a guide that explains the code, the broker configuration, and the message flow.
 
 | # | Where | Task | What you learn |
 |---|---|---|---|
@@ -152,13 +155,13 @@ Each phase ends with something that runs.
 
 | Phase | Work | Done when |
 |---|---|---|
-| 0. Foundation | Git, service databases, Solace, first contracts | PostgreSQL and Solace are both ready. **You: solace-1** |
-| 1. Identity | `user-service`: register, login, refresh, profile, JWKS, outbox | A user can register, log in, and read their profile. **You: solace-2** |
+| 0. Foundation | Git, service databases, Solace, first contracts | PostgreSQL and Solace are both ready (solace-1) |
+| 1. Identity | `user-service`: register, login, refresh, profile, JWKS, outbox | A user can register, log in, and read their profile. Events reach Solace (solace-2) |
 | 2. Gateway | Routing, token check, rate limiting, CORS | The phase 1 flow works through port 8000 |
-| 3. Ledger | Accounts, categories, transactions, transfers, outbox | Balances are correct, and a user cannot reach another user's data. **You: solace-3, solace-4** |
+| 3. Ledger | Accounts, categories, transactions, transfers, outbox | Balances are correct, and a user cannot reach another user's data. Events flow both ways (solace-3, solace-4) |
 | 4. Recurring | Rules and a daily job | Running the job twice creates no duplicates |
-| 5. Budgets | Limits, usage, alerts | A new expense raises an alert. **You: solace-5** |
-| 6. Reports | Income statement, category spending, net worth | Totals match the ledger. **You: solace-6, solace-7** |
+| 5. Budgets | Limits, usage, alerts | A new expense raises an alert (solace-5) |
+| 6. Reports | Income statement, category spending, net worth | Totals match the ledger (solace-6, solace-7) |
 | 7. Frontend | Choose a framework and build the UI | All v1 features work in the browser |
 
 Testing: unit tests for domain rules, integration tests against a real PostgreSQL container, and contract tests against `contracts/`. From phase 3 on, each service also tests that one user cannot read another's data.

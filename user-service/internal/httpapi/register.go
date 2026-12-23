@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"log/slog"
 	"mime"
 	"net/http"
 	"time"
@@ -35,36 +34,36 @@ type userResponse struct {
 	CreatedAt   time.Time `json:"createdAt"`
 }
 
-func register(registrar Registrar, logger *slog.Logger) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		var body registerRequest
-		if !readJSON(w, r, &body) {
-			return
-		}
-		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
-		defer cancel()
-		user, err := registrar.Register(ctx, users.Registration(body))
+func (d Dependencies) register(w http.ResponseWriter, r *http.Request) {
+	if !d.allowed(w, r, registerPerAddress, clientAddress(r)) {
+		return
+	}
+	var body registerRequest
+	if !readJSON(w, r, &body) {
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), requestTimeout)
+	defer cancel()
+	user, err := d.Users.Register(ctx, users.Registration(body))
 
-		var invalid *users.ValidationError
-		switch {
-		case err == nil:
-			// Log the ID only. The email address is personal data.
-			logger.InfoContext(ctx, "user registered", "user_id", user.ID)
-			writeJSON(w, http.StatusCreated, "application/json", userResponse{
-				user.ID, user.Email, user.DisplayName, user.Currency, user.Timezone, user.CreatedAt,
-			})
-		case errors.As(err, &invalid):
-			fields := make([]fieldProblem, len(invalid.Fields))
-			for i, f := range invalid.Fields {
-				fields[i] = fieldProblem(f)
-			}
-			writeProblem(w, http.StatusBadRequest, "Some fields are invalid.", fields...)
-		case errors.Is(err, users.ErrEmailTaken):
-			writeProblem(w, http.StatusConflict, "This email address is already registered.")
-		default:
-			logger.ErrorContext(ctx, "registration failed", "error", err)
-			writeProblem(w, http.StatusInternalServerError, "Something went wrong. Please try again.")
+	var invalid *users.ValidationError
+	switch {
+	case err == nil:
+		// Log the ID only. The email address is personal data.
+		d.Logger.InfoContext(ctx, "user registered", "user_id", user.ID)
+		writeJSON(w, http.StatusCreated, "application/json", userResponse{
+			user.ID, user.Email, user.DisplayName, user.Currency, user.Timezone, user.CreatedAt,
+		})
+	case errors.As(err, &invalid):
+		fields := make([]fieldProblem, len(invalid.Fields))
+		for i, f := range invalid.Fields {
+			fields[i] = fieldProblem(f)
 		}
+		writeProblem(w, http.StatusBadRequest, "Some fields are invalid.", fields...)
+	case errors.Is(err, users.ErrEmailTaken):
+		writeProblem(w, http.StatusConflict, "This email address is already registered.")
+	default:
+		d.internalError(w, r, "registration failed", err)
 	}
 }
 

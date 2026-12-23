@@ -31,6 +31,24 @@ services:
       start_period: 180s
     networks: [finance]
 
+  redis:
+    image: redis:8.12.2-alpine
+    container_name: finance-redis
+    # Only counters that expire by themselves, so nothing is written to disk.
+    # When the memory is full, the oldest counters go first.
+    command: ["sh", "-c", 'exec redis-server --requirepass "$$REDIS_PASSWORD" --save "" --appendonly no --maxmemory 64mb --maxmemory-policy allkeys-lru']
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?run setup.ps1 first}
+    # Reachable from this computer only.
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD-SHELL", 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -q PONG']
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks: [finance]
+
   # Started with "dev.ps1 docker" in user-service.
   user-service:
     profiles: [app]
@@ -40,10 +58,14 @@ services:
       HTTP_ADDR: ":8001"
       # Unencrypted, which is acceptable only because the database is on this computer.
       DATABASE_URL: postgres://user_svc:${USER_DB_PASSWORD}@host.docker.internal:5432/user_db?sslmode=disable
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+      JWT_PRIVATE_KEY_FILE: /run/secrets/jwt-private.pem
       SOLACE_HOST: tcp://solace:55555
       SOLACE_VPN: ${SOLACE_VPN}
       SOLACE_USERNAME: user-service
       SOLACE_PASSWORD: ${SOLACE_USER_SERVICE_PASSWORD}
+    volumes:
+      - ./secrets/jwt-private.pem:/run/secrets/jwt-private.pem:ro
     ports:
       - "127.0.0.1:8001:8001"
     networks: [finance]

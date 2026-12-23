@@ -14,10 +14,13 @@ import (
 
 var currencyCode = regexp.MustCompile(`^[A-Z]{3}$`)
 
+// NormalizeEmail returns the form in which addresses are stored and compared.
+func NormalizeEmail(s string) string { return strings.ToLower(strings.TrimSpace(s)) }
+
 // normalize returns a cleaned copy, or a *ValidationError listing every problem.
 // Messages never repeat the input, so a password cannot end up in a log.
 func (r Registration) normalize() (Registration, error) {
-	r.Email = strings.ToLower(strings.TrimSpace(r.Email))
+	r.Email = NormalizeEmail(r.Email)
 	r.DisplayName = strings.TrimSpace(r.DisplayName)
 
 	var problems []FieldError
