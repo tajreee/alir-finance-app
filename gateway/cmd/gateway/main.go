@@ -15,6 +15,7 @@ import (
 
 	"finance/gateway/internal/config"
 	"finance/gateway/internal/proxy"
+	"finance/gateway/internal/token"
 )
 
 func main() {
@@ -38,8 +39,11 @@ func run(logger *slog.Logger) error {
 	if err != nil {
 		return fmt.Errorf("listen: %w", err)
 	}
+	keys := token.NewKeys(cfg.UserService.JoinPath("/.well-known/jwks.json").String(), logger)
+	go keys.Run(ctx)
+
 	server := &http.Server{
-		Handler:           proxy.NewHandler(cfg.UserService, logger),
+		Handler:           proxy.NewHandler(cfg.UserService, keys, logger),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		// Longer than the wait for a service, so its error can still be sent.

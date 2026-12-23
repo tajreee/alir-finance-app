@@ -1,6 +1,6 @@
 # How the gateway works
 
-This explains step 1 of phase 2: passing requests on to the right service. Token checks and general limits come in the next steps.
+This explains steps 1 and 2 of phase 2: passing requests on to the right service, and checking access tokens. General limits and CORS come in the next step.
 
 ## The idea
 
@@ -17,21 +17,22 @@ The gateway has no database and no business rules. It is like a receptionist: it
 
 ## What goes where
 
-| Address | Goes to |
-|---|---|
-| `/api/v1/auth/...` | `user-service` |
-| `/api/v1/users/...` | `user-service` |
-| `/healthz` | The gateway itself |
-| Anything else | `404` |
+| Address | Goes to | Access token needed? |
+|---|---|---|
+| `/api/v1/auth/...` | `user-service` | No, because logging in is how you get one |
+| `/api/v1/users/...` | `user-service` | Yes |
+| `/healthz` | The gateway itself | No |
+| Anything else | `404` | |
 
 **It is a list of what is allowed.** `user-service` also has `/.well-known/jwks.json` and its own `/healthz`, but they are not on the list, so clients cannot reach them through the gateway. Only other services need them. Addresses containing `/..` ("one level up") are refused too, because they could be used to get around the list.
 
 ## What happens to a request
 
 1. **Find the service** from the start of the address.
-2. **Write down who is calling** in the `X-Forwarded-For` header.
-3. **Send it on** without changing the body, the token, or the cookie.
-4. **Send the answer back,** also unchanged.
+2. **Check the access token,** if this address needs one.
+3. **Write down who is calling** in the `X-Forwarded-For` header.
+4. **Send it on** without changing the body, the token, or the cookie.
+5. **Send the answer back,** also unchanged.
 
 If the service does not answer properly:
 
@@ -67,17 +68,52 @@ The setting `TRUSTED_PROXY=gateway` in `infra/docker-compose.yml` tells `user-se
 
 **On your computer,** Docker hides your real address, so all your own requests still share one. That is normal for Docker Desktop.
 
+## Checking the access token
+
+`user-service` signs every access token with its **private** key. The matching **public** key can check a signature but not make one. So the gateway needs no secret:
+
+```
+at start, then every 5 minutes:
+gateway ── GET /.well-known/jwks.json ──> user-service
+        <── public keys, kept in memory ──
+
+for every request:
+token ──> find the public key by its ID ──> check signature, expiry, issuer, audience
+             │                                    │
+             │ unknown ID: fetch the keys again   ├── wrong ──> 401, no service is asked
+             │ (at most once per 5 seconds)       └── fine ───> on to the service
+```
+
+| Situation | Answer |
+|---|---|
+| No token | `401`, "Please log in." |
+| Expired, changed, or fake token | `401`, "The access token is invalid or expired." |
+| The gateway has no keys yet, because `user-service` was down when it started | `503`, not `401`, because the token may be fine |
+
+**Why keep the keys in memory?** Checking a token then needs no request to `user-service`. That is fast, and it keeps working while `user-service` is down.
+
+**Why fetch again for an unknown key ID?** One day we will replace the signing key. New tokens then carry a new key ID, and the gateway picks up the new key by itself, without a restart.
+
+**Why at most once per 5 seconds?** Anyone can send tokens with made-up key IDs. Without the limit, each of them would cause a request to `user-service`.
+
+**Why does `user-service` check the token again?** Because someone could reach it without passing the gateway, as you can on port 8001. The gateway stops bad requests early, but every service locks its own door too.
+
+**What the gateway cannot know:** whether you are *allowed* to see something. It only knows that the token is real. Whose data it is, is decided by the service that owns the data.
+
 ## Where the code is
 
 Read it in this order:
 
 | File in `gateway/` | Job |
 |---|---|
-| `internal/proxy/proxy.go` | Everything above. `NewHandler` is the list, `forward` passes requests on |
+| `internal/proxy/proxy.go` | `NewHandler` is the list of addresses, `forward` passes requests on |
+| `internal/proxy/signedin.go` | Lets only requests with a valid token through |
+| `internal/token/verify.go` | The rules for a valid token |
+| `internal/token/keys.go` | Fetches the public keys and keeps them in memory |
 | `internal/config/config.go` | Reads the settings |
 | `cmd/gateway/main.go` | Starts and stops the server |
 
-Most of the work is done by `httputil.ReverseProxy`, which is part of Go. The gateway uses no other libraries.
+Passing requests on is done by `httputil.ReverseProxy`, which is part of Go. The signature check is done by `golang-jwt`, the same library `user-service` uses.
 
 ## Try it
 
@@ -105,5 +141,6 @@ Delete the cookie file at the end with `del cookies.txt`.
 
 **Experiments**
 
-1. Run `docker stop finance-user-service` and ask for your profile. Which status do you get? What does the gateway log say that the answer does not? Then run `docker start finance-user-service`.
-2. Open http://localhost:8000/.well-known/jwks.json and then http://localhost:8001/.well-known/jwks.json. Why does only one work?
+1. Run `docker stop finance-user-service` and ask for your profile. Which status do you get? What does the gateway log say that the answer does not?
+2. While it is still stopped, change one letter in the middle of the token and ask again. The status is different. How can the gateway know that the token is wrong without `user-service`? Then run `docker start finance-user-service`.
+3. Open http://localhost:8000/.well-known/jwks.json and then http://localhost:8001/.well-known/jwks.json. Why does only one work?

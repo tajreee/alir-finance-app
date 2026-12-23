@@ -6,7 +6,8 @@ info:
     Registration, login, tokens and profile. Access tokens are RS256 JWTs.
     The refresh token is only ever sent as an HttpOnly cookie, so browser
     scripts cannot read it. Through the gateway, every request can also be
-    answered with 502 (the service is down) or 504 (it took too long).
+    answered with 502 (the service is down), 503 (access tokens cannot be
+    checked at the moment) or 504 (the service took too long).
 servers:
   - url: http://localhost:8000
     description: Through the gateway, for all clients
@@ -162,6 +163,11 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
+      description: >
+        Every service checks the RS256 signature with the key from
+        /.well-known/jwks.json that has the same kid, and requires
+        iss "finance-user-service", aud "finance-api" and an exp in the future.
+        sub is the user ID.
     refreshCookie:
       type: apiKey
       in: cookie

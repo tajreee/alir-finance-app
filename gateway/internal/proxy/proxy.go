@@ -21,12 +21,12 @@ const Timeout = 12 * time.Second
 // NewHandler returns the handler for every route of the gateway. An address
 // that is not listed here is not reachable from outside, even if a service
 // has it. The health check and public keys of a service are left out like that.
-func NewHandler(userService *url.URL, logger *slog.Logger) http.Handler {
+func NewHandler(userService *url.URL, tokens TokenVerifier, logger *slog.Logger) http.Handler {
 	users := forward("user-service", userService, Timeout, logger)
 
 	mux := http.NewServeMux()
-	mux.Handle("/api/v1/auth/", users)
-	mux.Handle("/api/v1/users/", users)
+	mux.Handle("/api/v1/auth/", users) // open: logging in is how you get a token
+	mux.Handle("/api/v1/users/", signedIn(tokens, logger, users))
 	// Only says that the gateway itself works, not the services behind it.
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {

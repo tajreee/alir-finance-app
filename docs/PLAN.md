@@ -1,6 +1,6 @@
 # Finance App: Architecture and Build Plan
 
-Status: approved. Phase 0 is complete. Phase 1 (identity) was completed on 2026-12-23. Phase 2 (gateway) is in progress: routing is done, the token check and then limits and CORS follow.
+Status: approved. Phase 0 is complete. Phase 1 (identity) was completed on 2026-12-23. Phase 2 (gateway) is in progress: routing and the token check are done, limits and CORS follow.
 
 ## 1. Goals
 

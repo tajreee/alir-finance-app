@@ -46,13 +46,13 @@ func TestForwardsRequestAndAnswer(t *testing.T) {
 		_, _ = w.Write([]byte("answer"))
 	})
 	request := httptest.NewRequest(http.MethodPatch, "/api/v1/users/me?a=1", strings.NewReader("question"))
-	request.Header.Set("Authorization", "Bearer token")
+	request.Header.Set("Authorization", "Bearer good")
 	request.Header.Set("Cookie", "refresh_token=old")
 	response := httptest.NewRecorder()
-	NewHandler(service, quiet).ServeHTTP(response, request)
+	NewHandler(service, fakeTokens{}, quiet).ServeHTTP(response, request)
 
 	if got.Method != http.MethodPatch || got.URL.String() != "/api/v1/users/me?a=1" || gotBody != "question" ||
-		got.Header.Get("Authorization") != "Bearer token" || got.Header.Get("Cookie") != "refresh_token=old" {
+		got.Header.Get("Authorization") != "Bearer good" || got.Header.Get("Cookie") != "refresh_token=old" {
 		t.Errorf("the service got %s %s %q %v", got.Method, got.URL, gotBody, got.Header)
 	}
 	if response.Code != http.StatusTooManyRequests || response.Body.String() != "answer" ||
@@ -70,7 +70,7 @@ func TestCallerCannotFakeItsAddress(t *testing.T) {
 	request.Header["X-Forwarded-For"] = []string{"9.9.9.9", "8.8.8.8"}
 	request.Header.Set("Forwarded", "for=9.9.9.9")
 	request.Header.Set("Connection", "X-Forwarded-For") // asks the proxy to drop the header
-	NewHandler(service, quiet).ServeHTTP(httptest.NewRecorder(), request)
+	NewHandler(service, fakeTokens{}, quiet).ServeHTTP(httptest.NewRecorder(), request)
 
 	if v := got.Values("X-Forwarded-For"); len(v) != 1 || v[0] != "203.0.113.7" || got.Get("Forwarded") != "" {
 		t.Errorf("X-Forwarded-For = %q, Forwarded = %q", v, got.Get("Forwarded"))
@@ -79,11 +79,13 @@ func TestCallerCannotFakeItsAddress(t *testing.T) {
 
 func TestUnlistedAddressesAreNotForwarded(t *testing.T) {
 	service := newService(t, func(_ http.ResponseWriter, r *http.Request) { t.Errorf("forwarded %s", r.URL) })
-	handler := NewHandler(service, quiet)
+	handler := NewHandler(service, fakeTokens{}, quiet)
 	for _, path := range []string{"/", "/.well-known/jwks.json", "/api/v1/accounts", "/api/v2/users/me",
 		"/api/v1/auth/%2e%2e/%2e%2e/%2e%2e/.well-known/jwks.json", "/api/v1/auth/..;/healthz", "/api/v1/users/%2e%2e%2f%2e%2e"} {
+		request := httptest.NewRequest(http.MethodGet, path, nil)
+		request.Header.Set("Authorization", "Bearer good")
 		response := httptest.NewRecorder()
-		handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, path, nil))
+		handler.ServeHTTP(response, request)
 		expectProblem(t, response, http.StatusNotFound)
 	}
 	response := httptest.NewRecorder()
@@ -97,7 +99,7 @@ func TestServiceIsDown(t *testing.T) {
 	var logs bytes.Buffer
 	target := &url.URL{Scheme: "http", Host: "127.0.0.1:1"} // nothing listens on port 1
 	response := httptest.NewRecorder()
-	NewHandler(target, slog.New(slog.NewJSONHandler(&logs, nil))).ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/v1/users/me", nil))
+	NewHandler(target, fakeTokens{}, slog.New(slog.NewJSONHandler(&logs, nil))).ServeHTTP(response, httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", nil))
 	expectProblem(t, response, http.StatusBadGateway)
 	if strings.Contains(response.Body.String(), "127.0.0.1") || !strings.Contains(logs.String(), "127.0.0.1") {
 		t.Errorf("internal addresses belong in the log only: %s", response.Body)
