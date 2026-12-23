@@ -1,6 +1,6 @@
 # Finance App: Architecture and Build Plan
 
-Status: approved. Phase 0 is done except solace-1. Phase 1 starts only when the project owner says so. (2026-12-22)
+Status: approved. Phase 0 is complete. Phase 1 started on 2026-12-23 and is built in small steps.
 
 ## 1. Goals
 
