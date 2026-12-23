@@ -17,7 +17,7 @@ import (
 	"finance/user-service/internal/outbox"
 )
 
-// These tests check TODO(solace-2) against the real broker. Run them with
+// These tests check the publisher against the real broker. Run them with
 // "dev.ps1 test-solace". They remove the messages they publish.
 
 const queue = "q.ledger.user-events"

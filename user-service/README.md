@@ -43,7 +43,7 @@ Plain `go test ./...` also works, but skips the database tests. Those tests use 
 | `internal/users` | Rules for user accounts, independent of HTTP and the database |
 | `internal/password` | Password hashing with Argon2id |
 | `internal/outbox` | Events waiting to be published, and the worker that sends them |
-| `internal/solace` | Sends events to Solace. Compiled only in Linux, with the `solace` build tag. [`TODO(solace-2)`](../docs/solace/02-publish-from-go.md) |
+| `internal/solace` | Sends events to Solace. Compiled only in Linux, with the `solace` build tag. [Guide](../docs/solace/02-publish-from-go.md) |
 | `internal/postgres` | Database access and migrations |
 
 Migrations run at startup. Never edit one that has already run; add a new file instead.

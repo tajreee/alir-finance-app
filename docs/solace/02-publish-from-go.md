@@ -20,7 +20,7 @@ powershell -ExecutionPolicy Bypass -File dev.ps1 test-solace
 
 The first run downloads libraries and takes longer. Repeat this command after every part.
 
-**Why in Docker?** The Solace library does not run on Windows. The first line of the file, `//go:build solace`, means it is compiled only when that tag is set, which happens in the container. Your editor may therefore show the file as inactive. In VS Code, add this to your settings to fix part of that: `"gopls": { "buildFlags": ["-tags=solace"] }`. Some errors about Solace types can remain on Windows. Trust the test output instead.
+**Why in Docker?** The Solace library does not run on Windows. The first line of the file, `//go:build solace`, means it is compiled only when that tag is set, which happens in the container. Editors skip such a file by default and then give no suggestions. For VS Code and editors based on it, create `.vscode/settings.json` in the folder you opened, with `{ "gopls": { "buildFlags": ["-tags=solace"] } }`. Then press Ctrl+Shift+P and run **Go: Restart Language Server**.
 
 ## The four Solace objects
 

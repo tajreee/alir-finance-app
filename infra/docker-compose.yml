@@ -48,7 +48,7 @@ services:
       - "127.0.0.1:8001:8001"
     networks: [finance]
 
-  # Runs the tests for TODO(solace-2), with "dev.ps1 test-solace" in user-service.
+  # Runs the Solace tests, with "dev.ps1 test-solace" in user-service.
   user-service-solace-test:
     profiles: [test]
     image: golang:1.26-bookworm

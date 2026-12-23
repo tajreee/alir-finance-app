@@ -1,7 +1,7 @@
 # Runs or tests the service with the settings from infra\.env.
 #   powershell -ExecutionPolicy Bypass -File dev.ps1 run          on Windows, without Solace
 #   powershell -ExecutionPolicy Bypass -File dev.ps1 test         all tests except the Solace ones
-#   powershell -ExecutionPolicy Bypass -File dev.ps1 test-solace  tests for TODO(solace-2), in Linux
+#   powershell -ExecutionPolicy Bypass -File dev.ps1 test-solace  Solace tests, in Linux
 #   powershell -ExecutionPolicy Bypass -File dev.ps1 docker       build and start in Linux, with Solace
 param([ValidateSet('run', 'test', 'test-solace', 'docker')][string]$Command = 'run')
 $ErrorActionPreference = 'Stop'

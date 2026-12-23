@@ -5,40 +5,70 @@ package solace
 import (
 	"context"
 	"errors"
+	"time"
 
 	"finance/user-service/internal/outbox"
 
-	// TODO(solace-2): remove this line once you use the packages below it.
-	_ "solace.dev/go/messaging"
-	// "solace.dev/go/messaging"
-	// "solace.dev/go/messaging/pkg/solace"
-	// "solace.dev/go/messaging/pkg/solace/config"
-	// "solace.dev/go/messaging/pkg/solace/resource"
+	"solace.dev/go/messaging"
+	"solace.dev/go/messaging/pkg/solace"
+	"solace.dev/go/messaging/pkg/solace/config"
+	"solace.dev/go/messaging/pkg/solace/resource"
 )
 
 // Publisher sends events to Solace and waits until they are stored.
 type Publisher struct {
-	// TODO(solace-2): keep the messaging service and the persistent publisher.
+	msg solace.MessagingService
+	pub solace.PersistentMessagePublisher
 }
 
 // Connect logs in to the broker and starts a persistent publisher.
-//
-// TODO(solace-2): see part A of docs/solace/02-publish-from-go.md.
 func Connect(ctx context.Context, cfg Config) (*Publisher, error) {
-	return nil, errors.New("TODO(solace-2): Connect is not written yet")
+	service, err := messaging.NewMessagingServiceBuilder().FromConfigurationProvider(config.ServicePropertyMap{
+		config.TransportLayerPropertyHost: cfg.Host,
+		config.ServicePropertyVPNName:     cfg.VPN,
+	}).WithAuthenticationStrategy(config.BasicUserNamePasswordAuthentication(cfg.Username, cfg.Password)).Build()
+
+	if err != nil {
+		return nil, err
+	}
+
+	if err := service.Connect(); err != nil {
+		return nil, err
+	}
+
+	publisher, err := service.CreatePersistentMessagePublisherBuilder().Build()
+	if err != nil {
+		_ = service.Disconnect()
+		return nil, err
+	}
+
+	if err := publisher.Start(); err != nil {
+		_ = service.Disconnect()
+		return nil, err
+	}
+
+	return &Publisher{
+		msg: service,
+		pub: publisher,
+	}, nil
 }
 
 // Publish sends one event and returns nil only after the broker confirmed that
 // it stored the event. If it returned nil too early, the event could be lost.
-//
-// TODO(solace-2): see part B of docs/solace/02-publish-from-go.md.
 func (p *Publisher) Publish(ctx context.Context, event outbox.Event) error {
-	return errors.New("TODO(solace-2): Publish is not written yet")
+	msg, err := p.msg.MessageBuilder().WithProperty(config.MessagePropertyApplicationMessageID, event.ID).BuildWithByteArrayPayload(event.Payload)
+	if err != nil {
+		return err
+	}
+
+	topic := resource.TopicOf(event.Topic)
+	return p.pub.PublishAwaitAcknowledgement(msg, topic, 5*time.Second, nil)
 }
 
 // Close stops the publisher and then disconnects.
-//
-// TODO(solace-2): see part C of docs/solace/02-publish-from-go.md.
 func (p *Publisher) Close() error {
-	return errors.New("TODO(solace-2): Close is not written yet")
+	err1 := p.pub.Terminate(5 * time.Second)
+	err2 := p.msg.Disconnect()
+
+	return errors.Join(err1, err2)
 }
