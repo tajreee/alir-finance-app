@@ -1,5 +1,5 @@
 # Runs or tests the gateway with the settings from infra\.env.
-#   powershell -ExecutionPolicy Bypass -File dev.ps1 run     on Windows; expects the services on ports 8001 and 8002
+#   powershell -ExecutionPolicy Bypass -File dev.ps1 run     on Windows; expects the services on ports 8001 to 8003
 #   powershell -ExecutionPolicy Bypass -File dev.ps1 test    all tests
 #   powershell -ExecutionPolicy Bypass -File dev.ps1 docker  build and start in Docker
 param([ValidateSet('run', 'test', 'docker')][string]$Command = 'run')
@@ -29,7 +29,7 @@ try {
 
     $redis = "redis://:$($settings['REDIS_PASSWORD'])@localhost:6379/0"
     $new = if ($Command -eq 'run') {
-        @{ USER_SERVICE_URL = 'http://127.0.0.1:8001'; LEDGER_SERVICE_URL = 'http://127.0.0.1:8002'; REDIS_URL = $redis; CORS_ALLOWED_ORIGINS = "$($settings['CORS_ALLOWED_ORIGINS'])" }
+        @{ USER_SERVICE_URL = 'http://127.0.0.1:8001'; LEDGER_SERVICE_URL = 'http://127.0.0.1:8002'; BUDGET_SERVICE_URL = 'http://127.0.0.1:8003'; REDIS_URL = $redis; CORS_ALLOWED_ORIGINS = "$($settings['CORS_ALLOWED_ORIGINS'])" }
     } else {
         @{ TEST_REDIS_URL = $redis }
     }

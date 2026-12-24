@@ -1,6 +1,6 @@
 # Finance App: Architecture and Build Plan
 
-Status: approved. Phase 0 is complete. Phase 1 (identity) was completed on 2026-12-23 and phase 2 (gateway) on 2026-12-24. Phase 3 (ledger) was completed on 2026-12-24 too. Phase 4 (recurring transactions) was completed on 2026-12-24. Phase 5 (budgets) is next.
+Status: approved. Phase 0 is complete. Phase 1 (identity) was completed on 2026-12-23 and phase 2 (gateway) on 2026-12-24. Phase 3 (ledger) was completed on 2026-12-24 too. Phase 4 (recurring transactions) was completed on 2026-12-24. Phase 5 (budgets) was completed on 2026-12-24. Phase 6 (reports) is next.
 
 ## 1. Goals
 
@@ -73,7 +73,7 @@ Each queue has a maximum redelivery count and a dead message queue.
 ### Delivery rules
 
 - **Transactional outbox:** the publisher saves the event in the same database transaction as the change. A background worker then sends it to Solace and marks it sent once the broker acknowledges it.
-- **Idempotent consumers:** delivery is at least once, so duplicates will happen. Each event has an `eventId`, and consumers record the ones they have handled.
+- **Idempotent consumers:** delivery is at least once, so duplicates will happen. Each event has an `eventId`. Consumers either record the ones they have handled, or only accept a higher `version` than the one they hold.
 - **Ordering:** each event carries the full current state and a `version`. Consumers ignore versions older than the one they hold. Deletes leave a tombstone so a late update cannot bring a record back.
 - **Acknowledge last:** a consumer acknowledges only after its own database commit.
 
@@ -86,7 +86,7 @@ Each queue has a maximum redelivery count and a dead message queue.
 - Accounts are assets (cash, bank, e-wallet) or liabilities (credit card, loan). Net worth is assets minus liabilities.
 - Creating a transaction accepts an `Idempotency-Key`, so a retry cannot record it twice.
 - A recurring rule can produce only one transaction per date, enforced by a primary key. The day starts at midnight in the user's timezone.
-- Budget alerts fire once per month at 80% and once at 100%.
+- A budget month starts on the 1st. Budget alerts fire once per month at 80% and once at 100%. A new limit can fire again.
 
 ## 5. Security
 
@@ -112,7 +112,7 @@ You did tasks 1 and 2 yourself. From task 3 on, the code is written for you, tog
 | 2 | `user-service` (Go, [guide](solace/02-publish-from-go.md)) | Connect, and publish `registered` with a persistent publisher | Connections, guaranteed delivery, publish acknowledgement |
 | 3 | `ledger-service` (Java, [guide](solace/03-consume-in-java.md)) | Consume `q.ledger.user-events` and create categories | Consumer flows, client acknowledgement, redelivery |
 | 4 | `ledger-service` (Java, [guide](solace/04-publish-from-java.md)) | Publish transaction, account, and category events | Publishing from Java, acknowledgement callbacks |
-| 5 | `budget-service` (Go) | Consume `q.budget.ledger-events` | Persistent receivers, wildcard subscriptions |
+| 5 | `budget-service` (Go, [guide](solace/05-consume-in-go.md)) | Consume `q.budget.ledger-events` | Persistent receivers, wildcard subscriptions |
 | 6 | `report-service` (Java) | Consume `q.report.ledger-events` | Fan-out: one event reaching two queues |
 | 7 | Broker and consumers | Force a failure, then inspect and recover the message from the dead message queue | Poison messages, operations |
 
@@ -174,6 +174,8 @@ Testing: unit tests for domain rules, integration tests against a real PostgreSQ
 
 ### Decided
 
+- **Budget month (2026-12-24):** starts on the 1st, not on payday.
+- **Database access in `budget-service` (2026-12-24):** pgx, like `user-service`.
 - **Currency (2026-12-24):** rupiah only. Every user keeps one currency, and v1 has no second one for dollars.
 - **Java (2026-12-24):** Java 25, the newest version with long-term support. Java 27 is newer, but its updates end in March 2027.
 - **Spring Boot (2026-12-24):** 4.2, supported until December 2027.

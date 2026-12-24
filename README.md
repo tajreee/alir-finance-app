@@ -37,20 +37,21 @@ After the setup, build and start each service. The first time takes a few minute
 ```powershell
 powershell -ExecutionPolicy Bypass -File user-service\dev.ps1 docker
 powershell -ExecutionPolicy Bypass -File ledger-service\dev.ps1 docker
+powershell -ExecutionPolicy Bypass -File budget-service\dev.ps1 docker
 powershell -ExecutionPolicy Bypass -File gateway\dev.ps1 docker
 ```
 
 Clients use only the gateway, on http://localhost:8000. After a restart of the computer, this is enough:
 
 ```powershell
-docker start postgres finance-redis finance-solace finance-user-service finance-ledger-service finance-gateway
+docker start postgres finance-redis finance-solace finance-user-service finance-ledger-service finance-budget-service finance-gateway
 ```
 
 ## Check the contracts
 
 ```powershell
 cd contracts
-npx @redocly/cli lint openapi/user-service.v1.yaml openapi/ledger-service.v1.yaml
+npx @redocly/cli lint openapi/user-service.v1.yaml openapi/ledger-service.v1.yaml openapi/budget-service.v1.yaml
 foreach ($s in Get-ChildItem events\*.schema.json) {
     npx -p ajv-cli@5 -p ajv-formats@2 ajv validate --spec=draft2020 --strict=false -c ajv-formats -s $s.FullName -d "events/examples/$($s.Name.Replace('.schema.json', '.json'))"
 }
@@ -62,9 +63,11 @@ foreach ($s in Get-ChildItem events\*.schema.json) {
 - [Publish to Solace from Go](docs/solace/02-publish-from-go.md)
 - [Read Solace events in Java](docs/solace/03-consume-in-java.md)
 - [Publish to Solace from Java](docs/solace/04-publish-from-java.md)
+- [Read Solace events in Go](docs/solace/05-consume-in-go.md)
 - [Add a new event to a running system](docs/solace/adding-an-event.md)
 - [How login, tokens, and Redis work](docs/guides/login-and-redis.md)
 - [How the gateway works](docs/guides/gateway.md)
 - [Spring Boot basics](docs/guides/spring-boot-basics.md)
 - [How the ledger works](docs/guides/ledger.md)
 - [How recurring transactions work](docs/guides/recurring.md)
+- [How budgets work](docs/guides/budgets.md)

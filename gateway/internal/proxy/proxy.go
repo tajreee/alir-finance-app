@@ -26,6 +26,7 @@ const maxBody = 64 << 10 // 64 KiB
 type Dependencies struct {
 	UserService    *url.URL
 	LedgerService  *url.URL
+	BudgetService  *url.URL
 	Tokens         TokenVerifier
 	Limiter        Limiter
 	AllowedOrigins []string // websites that may use the API from a browser
@@ -37,14 +38,22 @@ type Dependencies struct {
 // has it. The health check and public keys of a service are left out like that.
 func NewHandler(d Dependencies) http.Handler {
 	users := forward("user-service", d.UserService, Timeout, d.Logger)
+	budget := signedIn(d.Tokens, d.Logger, forward("budget-service", d.BudgetService, Timeout, d.Logger))
 	ledger := signedIn(d.Tokens, d.Logger, forward("ledger-service", d.LedgerService, Timeout, d.Logger))
 
 	api := http.NewServeMux()
 	api.Handle("/api/v1/auth/", users) // open: logging in is how you get a token
 	api.Handle("/api/v1/users/", signedIn(d.Tokens, d.Logger, users))
-	for _, path := range []string{"/api/v1/accounts", "/api/v1/categories", "/api/v1/transactions", "/api/v1/recurring-rules"} {
-		api.Handle(path, ledger)     // the list, such as /api/v1/accounts
-		api.Handle(path+"/", ledger) // one of them, such as /api/v1/accounts/{id}
+	for path, service := range map[string]http.Handler{
+		"/api/v1/accounts":        ledger,
+		"/api/v1/categories":      ledger,
+		"/api/v1/transactions":    ledger,
+		"/api/v1/recurring-rules": ledger,
+		"/api/v1/budgets":         budget,
+		"/api/v1/budget-alerts":   budget,
+	} {
+		api.Handle(path, service)     // the list, such as /api/v1/accounts
+		api.Handle(path+"/", service) // one of them, such as /api/v1/accounts/{id}
 	}
 	api.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) { writeNotFound(w) })
 

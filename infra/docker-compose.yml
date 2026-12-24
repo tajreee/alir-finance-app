@@ -71,6 +71,24 @@ services:
       - "127.0.0.1:8001:8001"
     networks: [finance]
 
+  # Started with "dev.ps1 docker" in budget-service.
+  budget-service:
+    profiles: [app]
+    build: ../budget-service
+    container_name: finance-budget-service
+    environment:
+      HTTP_ADDR: ":8003"
+      # Unencrypted, which is acceptable only because the database is on this computer.
+      DATABASE_URL: postgres://budget_svc:${BUDGET_DB_PASSWORD}@host.docker.internal:5432/budget_db?sslmode=disable
+      USER_SERVICE_JWKS_URL: http://user-service:8001/.well-known/jwks.json
+      SOLACE_HOST: tcp://solace:55555
+      SOLACE_VPN: ${SOLACE_VPN}
+      SOLACE_USERNAME: budget-service
+      SOLACE_PASSWORD: ${SOLACE_BUDGET_SERVICE_PASSWORD}
+    ports:
+      - "127.0.0.1:8003:8003"
+    networks: [finance]
+
   # The only service that clients talk to. Started with "dev.ps1 docker" in gateway.
   gateway:
     profiles: [app]
@@ -80,6 +98,7 @@ services:
       HTTP_ADDR: ":8000"
       USER_SERVICE_URL: http://user-service:8001
       LEDGER_SERVICE_URL: http://ledger-service:8002
+      BUDGET_SERVICE_URL: http://budget-service:8003
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
     ports:
@@ -122,6 +141,23 @@ services:
       SOLACE_ADMIN_PASSWORD: ${SOLACE_ADMIN_PASSWORD}
     volumes:
       - ../user-service:/src:ro
+      - go-modules:/go/pkg/mod
+      - go-build:/root/.cache/go-build
+    networks: [finance]
+
+  # Runs the Solace tests, with "dev.ps1 test-solace" in budget-service. They use
+  # a temporary message VPN, which needs the administrator.
+  budget-service-solace-test:
+    profiles: [test]
+    image: golang:1.26-bookworm
+    working_dir: /src
+    command: go test -race -tags solace -count=1 -v ./internal/solace
+    environment:
+      SOLACE_HOST: tcp://solace:55555
+      SOLACE_SEMP_URL: http://solace:8080
+      SOLACE_ADMIN_PASSWORD: ${SOLACE_ADMIN_PASSWORD}
+    volumes:
+      - ../budget-service:/src:ro
       - go-modules:/go/pkg/mod
       - go-build:/root/.cache/go-build
     networks: [finance]

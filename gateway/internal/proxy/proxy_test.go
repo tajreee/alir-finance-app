@@ -16,7 +16,7 @@ import (
 var quiet = slog.New(slog.DiscardHandler)
 
 func testDependencies(service *url.URL) Dependencies {
-	return Dependencies{UserService: service, LedgerService: service, Tokens: fakeTokens{}, Limiter: &fakeLimiter{}, Logger: quiet}
+	return Dependencies{UserService: service, LedgerService: service, BudgetService: service, Tokens: fakeTokens{}, Limiter: &fakeLimiter{}, Logger: quiet}
 }
 
 // newService starts a fake service and returns its address.
@@ -84,7 +84,7 @@ func TestCallerCannotFakeItsAddress(t *testing.T) {
 func TestUnlistedAddressesAreNotForwarded(t *testing.T) {
 	service := newService(t, func(_ http.ResponseWriter, r *http.Request) { t.Errorf("forwarded %s", r.URL) })
 	handler := NewHandler(testDependencies(service))
-	for _, path := range []string{"/", "/.well-known/jwks.json", "/api/v1/budgets", "/api/v1/accountsx", "/api/v2/users/me",
+	for _, path := range []string{"/", "/.well-known/jwks.json", "/api/v1/reports", "/api/v1/accountsx", "/api/v2/users/me",
 		"/api/v1/auth/%2e%2e/%2e%2e/%2e%2e/.well-known/jwks.json", "/api/v1/auth/..;/healthz", "/api/v1/users/%2e%2e%2f%2e%2e"} {
 		request := httptest.NewRequest(http.MethodGet, path, nil)
 		request.Header.Set("Authorization", "Bearer good")
@@ -105,11 +105,12 @@ func TestEachAddressGoesToItsService(t *testing.T) {
 		return newService(t, func(_ http.ResponseWriter, r *http.Request) { got = name + " " + r.URL.Path })
 	}
 	d := testDependencies(service("user"))
-	d.LedgerService = service("ledger")
+	d.LedgerService, d.BudgetService = service("ledger"), service("budget")
 	for path, want := range map[string]string{
 		"/api/v1/auth/login": "user", "/api/v1/users/me": "user", "/api/v1/accounts": "ledger", "/api/v1/accounts/1": "ledger",
 		"/api/v1/categories": "ledger", "/api/v1/categories/1": "ledger", "/api/v1/transactions": "ledger", "/api/v1/transactions/1": "ledger",
 		"/api/v1/recurring-rules": "ledger", "/api/v1/recurring-rules/1": "ledger",
+		"/api/v1/budgets": "budget", "/api/v1/budgets/1": "budget", "/api/v1/budget-alerts": "budget", "/api/v1/budget-alerts/1/read": "budget",
 	} {
 		request := httptest.NewRequest(http.MethodGet, path, nil)
 		request.Header.Set("Authorization", "Bearer good")
@@ -117,7 +118,7 @@ func TestEachAddressGoesToItsService(t *testing.T) {
 		if got != want+" "+path {
 			t.Errorf("%s went to %q, want %s", path, got, want)
 		}
-		if want == "ledger" {
+		if want != "user" || path == "/api/v1/users/me" {
 			response := httptest.NewRecorder()
 			NewHandler(d).ServeHTTP(response, httptest.NewRequest(http.MethodGet, path, nil))
 			expectProblem(t, response, http.StatusUnauthorized)

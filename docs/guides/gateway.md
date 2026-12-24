@@ -11,7 +11,8 @@ Without a gateway, a client must know the address of every service. With it, the
 client ──────────> gateway ──────────> user-service (port 8001)
                       │
                       ├────────────> ledger-service (port 8002)
-                      └── later ───> budget-service, report-service
+                      ├────────────> budget-service (port 8003)
+                      └── later ───> report-service
 ```
 
 The gateway has no database and no business rules. It is like a receptionist: it knows which department handles a question, but does not answer it itself.
@@ -23,6 +24,7 @@ The gateway has no database and no business rules. It is like a receptionist: it
 | `/api/v1/auth/...` | `user-service` | No, because logging in is how you get one |
 | `/api/v1/users/...` | `user-service` | Yes |
 | `/api/v1/accounts`, `/categories`, `/transactions`, `/recurring-rules` | `ledger-service` | Yes |
+| `/api/v1/budgets`, `/budget-alerts` | `budget-service` | Yes |
 | `/healthz` | The gateway itself | No |
 | Anything else | `404` | |
 
