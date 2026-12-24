@@ -136,6 +136,12 @@ public class TransactionService {
         outbox.add("ledger.transaction.deleted.v1", new TransactionDeleted(id, userId, transaction.getVersion() + 1));
     }
 
+    /** Checks whether this could be recorded now, without recording it. */
+    @Transactional(readOnly = true)
+    public void check(UUID userId, TransactionDetails details) {
+        check(userId, details, null);
+    }
+
     /**
      * Checks what depends on other data. An archived account or category cannot be used, unless the
      * transaction already had it before.

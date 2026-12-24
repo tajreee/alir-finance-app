@@ -109,6 +109,7 @@ func TestEachAddressGoesToItsService(t *testing.T) {
 	for path, want := range map[string]string{
 		"/api/v1/auth/login": "user", "/api/v1/users/me": "user", "/api/v1/accounts": "ledger", "/api/v1/accounts/1": "ledger",
 		"/api/v1/categories": "ledger", "/api/v1/categories/1": "ledger", "/api/v1/transactions": "ledger", "/api/v1/transactions/1": "ledger",
+		"/api/v1/recurring-rules": "ledger", "/api/v1/recurring-rules/1": "ledger",
 	} {
 		request := httptest.NewRequest(http.MethodGet, path, nil)
 		request.Header.Set("Authorization", "Bearer good")

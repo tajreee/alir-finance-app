@@ -20,6 +20,12 @@ This is safe to repeat. It generates passwords in `infra/.env`, starts PostgreSQ
 | Gateway, for all API requests | http://localhost:8000 | `gateway:8000` on network `finance` |
 | Solace manager UI | http://localhost:8081 | |
 
+After you have set up the broker with the [first Solace guide](docs/solace/01-broker-setup.md), add what later phases need. This is safe to repeat:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File infra\solace\update.ps1
+```
+
 Stop Solace and keep its data with `docker compose -f infra/docker-compose.yml --env-file infra/.env stop`. Adding `-v` to `down` deletes the broker configuration.
 
 The PostgreSQL data is in an unnamed Docker volume, so do not remove that container with `docker rm -v`.
@@ -61,3 +67,4 @@ foreach ($s in Get-ChildItem events\*.schema.json) {
 - [How the gateway works](docs/guides/gateway.md)
 - [Spring Boot basics](docs/guides/spring-boot-basics.md)
 - [How the ledger works](docs/guides/ledger.md)
+- [How recurring transactions work](docs/guides/recurring.md)

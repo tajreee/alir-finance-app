@@ -3,7 +3,7 @@ info:
   title: Ledger service
   version: 1.0.0
   description: >
-    Accounts, categories and transactions. Amounts are whole numbers in minor
+    Accounts, categories, transactions and recurring rules. Amounts are whole numbers in minor
     units: 1 rupiah is 100 sen, so Rp 50.000 is 5000000. Every request concerns
     the user in the access token; other users' data answers with 404. Every
     request can be answered with 401 (no valid access token), 503 (try again in
@@ -19,6 +19,7 @@ tags:
   - name: accounts
   - name: categories
   - name: transactions
+  - name: recurring rules
 paths:
   /api/v1/accounts:
     get:
@@ -234,6 +235,110 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /api/v1/recurring-rules:
+    get:
+      tags: [recurring rules]
+      operationId: listRecurringRules
+      summary: List all recurring rules, oldest first
+      responses:
+        '200':
+          description: The rules, including paused and ended ones
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/RecurringRule' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [recurring rules]
+      operationId: createRecurringRule
+      summary: Create a rule
+      description: >
+        A background job creates a transaction on each date, within minutes
+        after midnight in the user's timezone. Dates that were missed while the
+        service was not running are made up for.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RuleDetails' }
+      responses:
+        '201':
+          description: Rule created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecurringRule' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '503': { $ref: '#/components/responses/NotReady' }
+  /api/v1/recurring-rules/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [recurring rules]
+      operationId: getRecurringRule
+      summary: Get one rule
+      responses:
+        '200':
+          description: The rule
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecurringRule' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [recurring rules]
+      operationId: replaceRecurringRule
+      summary: Change a rule from now on
+      description: Transactions that it already created stay as they are.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RuleDetails' }
+      responses:
+        '200':
+          description: The changed rule
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecurringRule' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    patch:
+      tags: [recurring rules]
+      operationId: pauseRecurringRule
+      summary: Pause or resume a rule
+      description: Dates that pass during a pause are skipped.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [paused]
+              properties:
+                paused: { type: boolean }
+      responses:
+        '200':
+          description: The changed rule
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecurringRule' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [recurring rules]
+      operationId: deleteRecurringRule
+      summary: Delete a rule
+      description: Transactions that it already created stay.
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
 components:
   securitySchemes:
     bearerAuth:
@@ -358,6 +463,43 @@ components:
         currency: { type: string }
         date: { type: string, format: date }
         description: { type: string }
+        createdAt: { type: string, format: date-time }
+    RuleDetails:
+      type: object
+      additionalProperties: false
+      required: [type, accountId, amount, frequency, startDate]
+      properties:
+        type: { type: string, enum: [INCOME, EXPENSE, TRANSFER] }
+        accountId: { type: string, format: uuid }
+        toAccountId: { type: [string, 'null'], format: uuid, description: Required for a transfer and not allowed otherwise }
+        categoryId: { type: [string, 'null'], format: uuid, description: 'Required for income and expenses, of the same kind, and not allowed for a transfer' }
+        amount: { type: integer, format: int64, minimum: 1, maximum: 100000000000000 }
+        description: { type: [string, 'null'], maxLength: 500, description: Copied to each transaction }
+        frequency: { type: string, enum: [DAILY, WEEKLY, MONTHLY, YEARLY] }
+        startDate:
+          type: string
+          format: date
+          description: >
+            The first date, today or later. It also decides the day of the week,
+            month or year. In a month without that day, the last day is used.
+        endDate: { type: [string, 'null'], format: date, description: The last possible date. Empty means no end. }
+    RecurringRule:
+      type: object
+      required: [id, type, accountId, toAccountId, categoryId, amount, description, frequency, startDate, endDate, nextDate, paused, pausedReason, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        type: { type: string, enum: [INCOME, EXPENSE, TRANSFER] }
+        accountId: { type: string, format: uuid }
+        toAccountId: { type: [string, 'null'], format: uuid }
+        categoryId: { type: [string, 'null'], format: uuid }
+        amount: { type: integer, format: int64 }
+        description: { type: string }
+        frequency: { type: string, enum: [DAILY, WEEKLY, MONTHLY, YEARLY] }
+        startDate: { type: string, format: date }
+        endDate: { type: [string, 'null'], format: date }
+        nextDate: { type: [string, 'null'], format: date, description: Empty while the rule is paused and after it has ended }
+        paused: { type: boolean }
+        pausedReason: { type: [string, 'null'], description: 'Why the job paused the rule, such as "accountId is archived". Empty if the user did it.' }
         createdAt: { type: string, format: date-time }
     TransactionPage:
       type: object

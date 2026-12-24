@@ -22,7 +22,7 @@ The gateway has no database and no business rules. It is like a receptionist: it
 |---|---|---|
 | `/api/v1/auth/...` | `user-service` | No, because logging in is how you get one |
 | `/api/v1/users/...` | `user-service` | Yes |
-| `/api/v1/accounts`, `/categories`, `/transactions` | `ledger-service` | Yes |
+| `/api/v1/accounts`, `/categories`, `/transactions`, `/recurring-rules` | `ledger-service` | Yes |
 | `/healthz` | The gateway itself | No |
 | Anything else | `404` | |
 

@@ -1,6 +1,8 @@
 # Tests run without Solace unless they say otherwise.
 ledger:
   jwks-url: http://127.0.0.1:1/unused
+  recurring:
+    cron: "-" # never; the tests start the job themselves
   solace:
     host: ""
 logging:

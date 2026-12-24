@@ -42,7 +42,7 @@ func NewHandler(d Dependencies) http.Handler {
 	api := http.NewServeMux()
 	api.Handle("/api/v1/auth/", users) // open: logging in is how you get a token
 	api.Handle("/api/v1/users/", signedIn(d.Tokens, d.Logger, users))
-	for _, path := range []string{"/api/v1/accounts", "/api/v1/categories", "/api/v1/transactions"} {
+	for _, path := range []string{"/api/v1/accounts", "/api/v1/categories", "/api/v1/transactions", "/api/v1/recurring-rules"} {
 		api.Handle(path, ledger)     // the list, such as /api/v1/accounts
 		api.Handle(path+"/", ledger) // one of them, such as /api/v1/accounts/{id}
 	}

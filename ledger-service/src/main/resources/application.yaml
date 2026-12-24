@@ -54,6 +54,8 @@ logging:
 ledger:
   # Public keys of user-service, for checking access tokens
   jwks-url: ${USER_SERVICE_JWKS_URL}
+  recurring:
+    cron: "0 */5 * * * *" # every 5 minutes: second, minute, hour, day, month, weekday
   # Without a host the service runs without Solace, and events stay in the outbox.
   solace:
     host: ${SOLACE_HOST:}

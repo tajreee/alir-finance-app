@@ -1,6 +1,6 @@
 # Finance App: Architecture and Build Plan
 
-Status: approved. Phase 0 is complete. Phase 1 (identity) was completed on 2026-12-23 and phase 2 (gateway) on 2026-12-24. Phase 3 (ledger) was completed on 2026-12-24 too. Phase 4 (recurring transactions) is next.
+Status: approved. Phase 0 is complete. Phase 1 (identity) was completed on 2026-12-23 and phase 2 (gateway) on 2026-12-24. Phase 3 (ledger) was completed on 2026-12-24 too. Phase 4 (recurring transactions) was completed on 2026-12-24. Phase 5 (budgets) is next.
 
 ## 1. Goals
 
@@ -85,7 +85,7 @@ Each queue has a maximum redelivery count and a dead message queue.
 - Transfers between a user's own accounts are neither income nor expense.
 - Accounts are assets (cash, bank, e-wallet) or liabilities (credit card, loan). Net worth is assets minus liabilities.
 - Creating a transaction accepts an `Idempotency-Key`, so a retry cannot record it twice.
-- A recurring rule can produce only one transaction per date, enforced by a unique constraint.
+- A recurring rule can produce only one transaction per date, enforced by a primary key. The day starts at midnight in the user's timezone.
 - Budget alerts fire once per month at 80% and once at 100%.
 
 ## 5. Security
@@ -161,7 +161,7 @@ Each phase ends with something that runs.
 | 1. Identity | `user-service`: register, login, refresh, profile, JWKS, outbox | A user can register, log in, and read their profile. Events reach Solace (solace-2) |
 | 2. Gateway | Routing, token check, rate limiting, CORS | The phase 1 flow works through port 8000 |
 | 3. Ledger | Accounts, categories, transactions, transfers, outbox | Balances are correct, and a user cannot reach another user's data. Events flow both ways (solace-3, solace-4) |
-| 4. Recurring | Rules and a daily job | Running the job twice creates no duplicates |
+| 4. Recurring | Rules and a job that runs every few minutes | Running the job twice creates no duplicates |
 | 5. Budgets | Limits, usage, alerts | A new expense raises an alert (solace-5) |
 | 6. Reports | Income statement, category spending, net worth | Totals match the ledger (solace-6, solace-7) |
 | 7. Frontend | Choose a framework and build the UI | All v1 features work in the browser |

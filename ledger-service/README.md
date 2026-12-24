@@ -1,6 +1,6 @@
 # Ledger service
 
-Accounts, categories, transactions, and transfers. Written in Java with Spring Boot, owns `ledger_db`, and listens on port 8002. It is the source of truth for money. The API is described in [`contracts/openapi/ledger-service.v1.yaml`](../contracts/openapi/ledger-service.v1.yaml).
+Accounts, categories, transactions, transfers, and recurring rules. Written in Java with Spring Boot, owns `ledger_db`, and listens on port 8002. It is the source of truth for money. The API is described in [`contracts/openapi/ledger-service.v1.yaml`](../contracts/openapi/ledger-service.v1.yaml).
 
 Guides: [how the ledger works](../docs/guides/ledger.md), [Spring Boot basics](../docs/guides/spring-boot-basics.md), [reading events](../docs/solace/03-consume-in-java.md), [publishing events](../docs/solace/04-publish-from-java.md)
 
@@ -44,6 +44,7 @@ The tests use a temporary database schema and a temporary message VPN, and never
 | Package in `src/main/java/finance/ledger` | Responsibility |
 |---|---|
 | `account`, `category`, `transaction` | The API and its rules |
+| `recurring` | Recurring rules, and the job that carries them out. [Guide](../docs/guides/recurring.md) |
 | `user` | What the ledger knows about users, from events |
 | `outbox` | Events waiting to be published |
 | `solace` | Reads and sends events |
