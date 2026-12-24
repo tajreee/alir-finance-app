@@ -1,0 +1,13 @@
+{
+  "eventId": "5b0c7e0e-2f3d-4f0e-9a53-0d6b2c1f7a10",
+  "eventType": "ledger.category.changed.v1",
+  "occurredAt": "2026-12-24T03:00:00Z",
+  "data": {
+    "categoryId": "c1d2e3f4-0a1b-4c2d-8e3f-4a5b6c7d8e9f",
+    "userId": "8d8f3a52-7a4b-4c64-8f0e-6d0a3b1c2e4f",
+    "version": 0,
+    "name": "Food",
+    "kind": "EXPENSE",
+    "archived": false
+  }
+}

@@ -97,6 +97,7 @@ services:
       DATABASE_URL: jdbc:postgresql://host.docker.internal:5432/ledger_db?sslmode=disable
       DATABASE_USERNAME: ledger_svc
       DATABASE_PASSWORD: ${LEDGER_DB_PASSWORD}
+      USER_SERVICE_JWKS_URL: http://user-service:8001/.well-known/jwks.json
     ports:
       - "127.0.0.1:8002:8002"
     networks: [finance]

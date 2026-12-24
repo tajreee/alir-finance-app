@@ -32,6 +32,7 @@ try {
         DATABASE_URL = 'jdbc:postgresql://localhost:5432/ledger_db?sslmode=disable'
         DATABASE_USERNAME = 'ledger_svc'
         DATABASE_PASSWORD = $settings['LEDGER_DB_PASSWORD']
+        USER_SERVICE_JWKS_URL = 'http://127.0.0.1:8001/.well-known/jwks.json'
     }
     # A terminal that was open while Java was installed does not know it yet.
     if (-not $env:JAVA_HOME) {

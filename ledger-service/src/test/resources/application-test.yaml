@@ -1,0 +1,9 @@
+# Tests run without Solace unless they say otherwise.
+ledger:
+  jwks-url: http://127.0.0.1:1/unused
+logging:
+  structured:
+    format:
+      console: ""
+  level:
+    root: warn

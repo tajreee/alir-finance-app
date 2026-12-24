@@ -1,0 +1,10 @@
+{
+  "eventId": "5b0c7e0e-2f3d-4f0e-9a53-0d6b2c1f7a10",
+  "eventType": "ledger.transaction.deleted.v1",
+  "occurredAt": "2026-12-24T03:00:00Z",
+  "data": {
+    "transactionId": "7e6d5c4b-3a29-4817-a605-f4e3d2c1b0a9",
+    "userId": "8d8f3a52-7a4b-4c64-8f0e-6d0a3b1c2e4f",
+    "version": 2
+  }
+}

@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:finance:event:ledger.transaction.created:v1",
+  "title": "Ledger transaction created",
+  "description": "Topic: finance/ledger/transaction/created/v1. Published by ledger-service when a transaction is created. Carries the full current state, without the description, because that is private and not needed.",
+  "type": "object",
+  "required": [
+    "eventId",
+    "eventType",
+    "occurredAt",
+    "data"
+  ],
+  "properties": {
+    "eventId": {
+      "description": "Unique per event. Unchanged when the event is redelivered, so consumers use it to detect duplicates.",
+      "type": "string",
+      "format": "uuid"
+    },
+    "eventType": {
+      "const": "ledger.transaction.created.v1"
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "transactionId",
+        "userId",
+        "version",
+        "type",
+        "accountId",
+        "amount",
+        "currency",
+        "date"
+      ],
+      "properties": {
+        "transactionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "userId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "version": {
+          "description": "Starts at 0 and goes up with every change. Consumers ignore versions older than the one they hold.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "type": {
+          "enum": [
+            "INCOME",
+            "EXPENSE",
+            "TRANSFER"
+          ]
+        },
+        "accountId": {
+          "description": "For a transfer, the account the money leaves.",
+          "type": "string",
+          "format": "uuid"
+        },
+        "toAccountId": {
+          "description": "Only for a transfer: the account the money goes to.",
+          "type": "string",
+          "format": "uuid"
+        },
+        "categoryId": {
+          "description": "Only for income and expenses.",
+          "type": "string",
+          "format": "uuid"
+        },
+        "amount": {
+          "description": "In minor units: 1 rupiah is 100 sen, so Rp 50.000 is 5000000. Always positive: the type says in which direction the money goes.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "currency": {
+          "description": "ISO 4217 code.",
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "date": {
+          "description": "Calendar date without a time.",
+          "type": "string",
+          "format": "date"
+        }
+      },
+      "if": {
+        "properties": {
+          "type": {
+            "const": "TRANSFER"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "toAccountId"
+        ],
+        "properties": {
+          "categoryId": false
+        }
+      },
+      "else": {
+        "required": [
+          "categoryId"
+        ],
+        "properties": {
+          "toAccountId": false
+        }
+      }
+    }
+  }
+}

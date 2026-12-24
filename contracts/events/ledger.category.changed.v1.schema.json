@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:finance:event:ledger.category.changed:v1",
+  "title": "Ledger category changed",
+  "description": "Topic: finance/ledger/category/changed/v1. Published by ledger-service when a category is created or changed. Carries the full current state.",
+  "type": "object",
+  "required": [
+    "eventId",
+    "eventType",
+    "occurredAt",
+    "data"
+  ],
+  "properties": {
+    "eventId": {
+      "description": "Unique per event. Unchanged when the event is redelivered, so consumers use it to detect duplicates.",
+      "type": "string",
+      "format": "uuid"
+    },
+    "eventType": {
+      "const": "ledger.category.changed.v1"
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "categoryId",
+        "userId",
+        "version",
+        "name",
+        "kind",
+        "archived"
+      ],
+      "properties": {
+        "categoryId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "userId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "version": {
+          "description": "Starts at 0 and goes up with every change. Consumers ignore versions older than the one they hold.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "kind": {
+          "description": "Never changes.",
+          "enum": [
+            "INCOME",
+            "EXPENSE"
+          ]
+        },
+        "archived": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

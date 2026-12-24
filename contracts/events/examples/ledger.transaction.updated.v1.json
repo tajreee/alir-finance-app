@@ -1,0 +1,16 @@
+{
+  "eventId": "5b0c7e0e-2f3d-4f0e-9a53-0d6b2c1f7a10",
+  "eventType": "ledger.transaction.updated.v1",
+  "occurredAt": "2026-12-24T03:00:00Z",
+  "data": {
+    "transactionId": "7e6d5c4b-3a29-4817-a605-f4e3d2c1b0a9",
+    "userId": "8d8f3a52-7a4b-4c64-8f0e-6d0a3b1c2e4f",
+    "version": 1,
+    "type": "EXPENSE",
+    "accountId": "0b9a1c55-3f0a-4f6e-8a0f-1f1f5f7f9a01",
+    "categoryId": "c1d2e3f4-0a1b-4c2d-8e3f-4a5b6c7d8e9f",
+    "amount": 5000000,
+    "currency": "IDR",
+    "date": "2026-12-24"
+  }
+}

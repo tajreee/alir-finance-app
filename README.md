@@ -28,8 +28,10 @@ The PostgreSQL data is in an unnamed Docker volume, so do not remove that contai
 
 ```powershell
 cd contracts
-npx @redocly/cli lint openapi/user-service.v1.yaml
-npx -p ajv-cli@5 -p ajv-formats@2 ajv validate --spec=draft2020 -c ajv-formats -s events/user.account.registered.v1.schema.json -d events/examples/user.account.registered.v1.json
+npx @redocly/cli lint openapi/user-service.v1.yaml openapi/ledger-service.v1.yaml
+foreach ($s in Get-ChildItem events\*.schema.json) {
+    npx -p ajv-cli@5 -p ajv-formats@2 ajv validate --spec=draft2020 --strict=false -c ajv-formats -s $s.FullName -d "events/examples/$($s.Name.Replace('.schema.json', '.json'))"
+}
 ```
 
 ## Guides

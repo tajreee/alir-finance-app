@@ -1,0 +1,387 @@
+openapi: 3.1.0
+info:
+  title: Ledger service
+  version: 1.0.0
+  description: >
+    Accounts, categories and transactions. Amounts are whole numbers in minor
+    units: 1 rupiah is 100 sen, so Rp 50.000 is 5000000. Every request concerns
+    the user in the access token; other users' data answers with 404. Every
+    request can be answered with 401 (no valid access token), 503 (try again in
+    a moment) or 500, and through the gateway also with 403, 429, 502 or 504.
+servers:
+  - url: http://localhost:8000
+    description: Through the gateway, for all clients
+  - url: http://localhost:8002
+    description: Directly, for local development
+security:
+  - bearerAuth: []
+tags:
+  - name: accounts
+  - name: categories
+  - name: transactions
+paths:
+  /api/v1/accounts:
+    get:
+      tags: [accounts]
+      operationId: listAccounts
+      summary: List all accounts with their balance, oldest first
+      responses:
+        '200':
+          description: The accounts, including archived ones
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Account' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [accounts]
+      operationId: createAccount
+      summary: Create an account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateAccount' }
+      responses:
+        '201':
+          description: Account created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Account' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '503': { $ref: '#/components/responses/NotReady' }
+  /api/v1/accounts/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [accounts]
+      operationId: getAccount
+      summary: Get one account with its balance
+      responses:
+        '200':
+          description: The account
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Account' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [accounts]
+      operationId: updateAccount
+      summary: Rename or archive an account
+      description: >
+        Accounts cannot be deleted, because their transactions would lose their
+        meaning. An archived account cannot be used for new transactions.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateNamed' }
+      responses:
+        '200':
+          description: The changed account
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Account' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/v1/categories:
+    get:
+      tags: [categories]
+      operationId: listCategories
+      summary: List all categories by kind and name
+      responses:
+        '200':
+          description: The categories, including archived ones
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Category' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [categories]
+      operationId: createCategory
+      summary: Create a category
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateCategory' }
+      responses:
+        '201':
+          description: Category created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Category' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/NotReady' }
+  /api/v1/categories/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    patch:
+      tags: [categories]
+      operationId: updateCategory
+      summary: Rename or archive a category
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateNamed' }
+      responses:
+        '200':
+          description: The changed category
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Category' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/v1/transactions:
+    get:
+      tags: [transactions]
+      operationId: listTransactions
+      summary: List transactions, newest first
+      parameters:
+        - { name: from, in: query, description: First date, schema: { type: string, format: date } }
+        - { name: to, in: query, description: Last date, schema: { type: string, format: date } }
+        - { name: accountId, in: query, description: Also finds transfers to this account, schema: { type: string, format: uuid } }
+        - { name: categoryId, in: query, schema: { type: string, format: uuid } }
+        - { name: page, in: query, description: Starts at 0, schema: { type: integer, minimum: 0, maximum: 100000, default: 0 } }
+        - { name: size, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+      responses:
+        '200':
+          description: One page of transactions
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TransactionPage' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [transactions]
+      operationId: createTransaction
+      summary: Record income, an expense or a transfer
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          description: >
+            Any unique text, such as a UUID, chosen by the client. Repeating the
+            same request with the same key returns the first result instead of
+            recording it again, so a retry is safe.
+          schema: { type: string, pattern: '^[!-~]{1,100}$' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransactionDetails' }
+      responses:
+        '201':
+          description: Transaction recorded, now or by an earlier request with the same key
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Transaction' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409':
+          description: The key was used for a different request, or its transaction was deleted since
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/NotReady' }
+  /api/v1/transactions/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [transactions]
+      operationId: getTransaction
+      summary: Get one transaction
+      responses:
+        '200':
+          description: The transaction
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Transaction' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [transactions]
+      operationId: replaceTransaction
+      summary: Replace everything the user filled in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransactionDetails' }
+      responses:
+        '200':
+          description: The changed transaction
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Transaction' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [transactions]
+      operationId: deleteTransaction
+      summary: Delete a transaction
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: The access token from user-service
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+  responses:
+    InvalidRequest:
+      description: The request failed validation
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Unauthorized:
+      description: The access token is missing, invalid or expired
+      headers:
+        WWW-Authenticate: { description: Bearer, schema: { type: string } }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    NotFound:
+      description: It does not exist, or belongs to another user
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Conflict:
+      description: The name is taken, or someone changed it at the same moment
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    NotReady:
+      description: The user registered a moment ago and the ledger does not know them yet
+      headers:
+        Retry-After: { description: Seconds to wait, schema: { type: integer } }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    AccountType:
+      type: string
+      enum: [CASH, BANK, E_WALLET, CREDIT_CARD, LOAN]
+    CategoryKind:
+      type: string
+      enum: [INCOME, EXPENSE]
+    CreateAccount:
+      type: object
+      additionalProperties: false
+      required: [name, type]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        type: { $ref: '#/components/schemas/AccountType' }
+        openingBalance:
+          description: Negative for money that is owed, such as a credit card debt
+          type: integer
+          format: int64
+          minimum: -100000000000000
+          maximum: 100000000000000
+          default: 0
+    UpdateNamed:
+      description: Send at least one. A missing or null field stays as it is.
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name: { type: [string, 'null'], minLength: 1, maxLength: 100 }
+        archived: { type: [boolean, 'null'] }
+    Account:
+      type: object
+      required: [id, name, type, currency, openingBalance, balance, archived, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        type: { $ref: '#/components/schemas/AccountType' }
+        currency: { type: string, description: The user's currency }
+        openingBalance: { type: integer, format: int64 }
+        balance: { type: integer, format: int64, description: Calculated from the opening balance and all transactions }
+        archived: { type: boolean }
+        createdAt: { type: string, format: date-time }
+    CreateCategory:
+      type: object
+      additionalProperties: false
+      required: [name, kind]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100, description: Unique per kind }
+        kind: { $ref: '#/components/schemas/CategoryKind' }
+    Category:
+      type: object
+      required: [id, name, kind, archived]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        kind: { $ref: '#/components/schemas/CategoryKind' }
+        archived: { type: boolean }
+    TransactionDetails:
+      type: object
+      additionalProperties: false
+      required: [type, accountId, amount, date]
+      properties:
+        type: { type: string, enum: [INCOME, EXPENSE, TRANSFER] }
+        accountId: { type: string, format: uuid, description: 'For a transfer, the account the money leaves' }
+        toAccountId: { type: [string, 'null'], format: uuid, description: Required for a transfer and not allowed otherwise }
+        categoryId: { type: [string, 'null'], format: uuid, description: 'Required for income and expenses, of the same kind, and not allowed for a transfer' }
+        amount: { type: integer, format: int64, minimum: 1, maximum: 100000000000000, description: Always positive }
+        date: { type: string, format: date, description: From 1970-01-01 to 2100-12-31 }
+        description: { type: [string, 'null'], maxLength: 500 }
+    Transaction:
+      type: object
+      required: [id, type, accountId, toAccountId, categoryId, amount, currency, date, description, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        type: { type: string, enum: [INCOME, EXPENSE, TRANSFER] }
+        accountId: { type: string, format: uuid }
+        toAccountId: { type: [string, 'null'], format: uuid }
+        categoryId: { type: [string, 'null'], format: uuid }
+        amount: { type: integer, format: int64 }
+        currency: { type: string }
+        date: { type: string, format: date }
+        description: { type: string }
+        createdAt: { type: string, format: date-time }
+    TransactionPage:
+      type: object
+      required: [items, page, size, total]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Transaction' } }
+        page: { type: integer }
+        size: { type: integer }
+        total: { type: integer, format: int64, description: Number of transactions on all pages }
+    Problem:
+      description: RFC 9457 problem details
+      type: object
+      required: [title, status]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        errors:
+          description: One entry per invalid field
+          type: array
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              field: { type: string }
+              message: { type: string }

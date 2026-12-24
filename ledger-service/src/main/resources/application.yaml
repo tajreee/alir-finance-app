@@ -8,6 +8,21 @@ spring:
     password: ${DATABASE_PASSWORD}
     hikari:
       connection-timeout: 3000 # milliseconds; the default of 30 seconds is too long for a user
+  jpa:
+    hibernate:
+      ddl-auto: validate # Flyway creates the tables, Hibernate only checks that they fit
+    open-in-view: false # no database access after a service method has ended
+  jackson:
+    # Refuse anything that does not fit, instead of guessing. An amount of 1.9
+    # would otherwise silently become 1.
+    deserialization:
+      fail-on-unknown-properties: true
+      accept-float-as-int: false
+    datatype:
+      enum:
+        fail-on-numbers-for-enums: true
+    mapper:
+      allow-coercion-of-scalars: false
   mvc:
     problemdetails:
       enabled: true # errors in the RFC 9457 format, like the other services
@@ -35,3 +50,7 @@ logging:
   structured:
     format:
       console: logstash # one JSON object per line
+
+ledger:
+  # Public keys of user-service, for checking access tokens
+  jwks-url: ${USER_SERVICE_JWKS_URL}

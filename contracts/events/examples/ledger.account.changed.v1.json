@@ -1,0 +1,15 @@
+{
+  "eventId": "5b0c7e0e-2f3d-4f0e-9a53-0d6b2c1f7a10",
+  "eventType": "ledger.account.changed.v1",
+  "occurredAt": "2026-12-24T03:00:00Z",
+  "data": {
+    "accountId": "0b9a1c55-3f0a-4f6e-8a0f-1f1f5f7f9a01",
+    "userId": "8d8f3a52-7a4b-4c64-8f0e-6d0a3b1c2e4f",
+    "version": 0,
+    "name": "BCA",
+    "type": "BANK",
+    "currency": "IDR",
+    "openingBalance": 100000000,
+    "archived": false
+  }
+}

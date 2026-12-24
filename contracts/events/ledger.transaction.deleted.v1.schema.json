@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:finance:event:ledger.transaction.deleted:v1",
+  "title": "Ledger transaction deleted",
+  "description": "Topic: finance/ledger/transaction/deleted/v1. Published by ledger-service when a transaction is deleted. The version is higher than any earlier one, so a late update cannot bring the transaction back.",
+  "type": "object",
+  "required": [
+    "eventId",
+    "eventType",
+    "occurredAt",
+    "data"
+  ],
+  "properties": {
+    "eventId": {
+      "description": "Unique per event. Unchanged when the event is redelivered, so consumers use it to detect duplicates.",
+      "type": "string",
+      "format": "uuid"
+    },
+    "eventType": {
+      "const": "ledger.transaction.deleted.v1"
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "transactionId",
+        "userId",
+        "version"
+      ],
+      "properties": {
+        "transactionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "userId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "version": {
+          "description": "Starts at 0 and goes up with every change. Consumers ignore versions older than the one they hold.",
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:finance:event:ledger.account.changed:v1",
+  "title": "Ledger account changed",
+  "description": "Topic: finance/ledger/account/changed/v1. Published by ledger-service when an account is created or changed. Carries the full current state. The balance is not included: consumers calculate it from the opening balance and the transactions.",
+  "type": "object",
+  "required": [
+    "eventId",
+    "eventType",
+    "occurredAt",
+    "data"
+  ],
+  "properties": {
+    "eventId": {
+      "description": "Unique per event. Unchanged when the event is redelivered, so consumers use it to detect duplicates.",
+      "type": "string",
+      "format": "uuid"
+    },
+    "eventType": {
+      "const": "ledger.account.changed.v1"
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "accountId",
+        "userId",
+        "version",
+        "name",
+        "type",
+        "currency",
+        "openingBalance",
+        "archived"
+      ],
+      "properties": {
+        "accountId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "userId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "version": {
+          "description": "Starts at 0 and goes up with every change. Consumers ignore versions older than the one they hold.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "type": {
+          "enum": [
+            "CASH",
+            "BANK",
+            "E_WALLET",
+            "CREDIT_CARD",
+            "LOAN"
+          ]
+        },
+        "currency": {
+          "description": "ISO 4217 code.",
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "openingBalance": {
+          "description": "In minor units: 1 rupiah is 100 sen, so Rp 50.000 is 5000000. Negative for money that is owed.",
+          "type": "integer"
+        },
+        "archived": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}
