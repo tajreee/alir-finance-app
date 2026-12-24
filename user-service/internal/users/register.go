@@ -18,8 +18,9 @@ type Store interface {
 	// FindUser returns ErrNotFound for an unknown ID.
 	FindUser(ctx context.Context, id string) (User, error)
 	// UpdateProfile changes only the fields that are set and returns the
-	// result, or ErrNotFound for an unknown ID.
-	UpdateProfile(ctx context.Context, id string, change ProfileChange) (User, error)
+	// result, or ErrNotFound for an unknown ID. It gives the changed user to
+	// announce, and must save the change and that event together or not at all.
+	UpdateProfile(ctx context.Context, id string, change ProfileChange, announce func(User) (outbox.Event, error)) (User, error)
 }
 
 // Hasher turns a password into a hash that is safe to store.
@@ -68,7 +69,7 @@ func (s *Service) Register(ctx context.Context, input Registration) (User, error
 		// PostgreSQL keeps microseconds, so drop the rest to match it.
 		CreatedAt: s.now().UTC().Truncate(time.Microsecond),
 	}
-	event, err := registeredEvent(user)
+	event, err := newEvent(RegisteredTopic, user, user.CreatedAt)
 	if err != nil {
 		return User{}, err
 	}

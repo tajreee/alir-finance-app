@@ -9,8 +9,8 @@ import com.solacesystems.jcsmp.JCSMPFactory;
 import com.solacesystems.jcsmp.JCSMPProperties;
 import com.solacesystems.jcsmp.JCSMPSession;
 import com.solacesystems.jcsmp.XMLMessage.Outcome;
-import finance.ledger.user.RegistrationHandler;
-import finance.ledger.user.UserRegistered;
+import finance.ledger.user.UserEventHandler;
+import finance.ledger.user.UserEvent;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import java.time.Duration;
@@ -23,7 +23,7 @@ import tools.jackson.databind.ObjectReader;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Reads the events about new users from the queue.
+ * Reads the events about new and changed users from the queue.
  *
  * <p>The most important rule: tell Solace that a message is done only after the database has saved
  * the result. If the service crashes in between, Solace delivers the message again.
@@ -32,15 +32,15 @@ class UserEventsConsumer extends SolaceWorker {
 
     static final String QUEUE = "q.ledger.user-events";
 
-    private final RegistrationHandler handler;
+    private final UserEventHandler handler;
     private final ObjectReader reader;
     private final Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
 
-    UserEventsConsumer(Connector connector, RegistrationHandler handler, JsonMapper json) {
+    UserEventsConsumer(Connector connector, UserEventHandler handler, JsonMapper json) {
         super("user-events-consumer", connector);
         this.handler = handler;
         // Unknown fields are fine here: user-service may add some later.
-        this.reader = json.readerFor(UserRegistered.class).without(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+        this.reader = json.readerFor(UserEvent.class).without(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
     }
 
     @Override
@@ -79,7 +79,7 @@ class UserEventsConsumer extends SolaceWorker {
      */
     private Outcome handle(BytesXMLMessage message) throws JCSMPException {
         String id = message.getApplicationMessageId();
-        UserRegistered event;
+        UserEvent event;
         try {
             event = parse(message);
         } catch (JacksonException | IllegalArgumentException e) {
@@ -109,11 +109,11 @@ class UserEventsConsumer extends SolaceWorker {
         }
     }
 
-    private UserRegistered parse(BytesXMLMessage message) {
+    private UserEvent parse(BytesXMLMessage message) {
         if (!(message instanceof BytesMessage bytes) || bytes.getData() == null) {
             throw new IllegalArgumentException("no binary content");
         }
-        UserRegistered event = reader.readValue(bytes.getData());
+        UserEvent event = reader.readValue(bytes.getData());
         if (event == null || !validator.validate(event).isEmpty()) {
             throw new IllegalArgumentException("fields are missing or wrong");
         }

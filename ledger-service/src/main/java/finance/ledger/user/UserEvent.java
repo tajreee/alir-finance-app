@@ -7,10 +7,13 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.Valid;
 import java.util.UUID;
 
-/** The event in contracts/events/user.account.registered.v1.schema.json. */
-public record UserRegistered(
+/**
+ * An event about a user: user.account.registered.v1 or user.account.updated.v1 in contracts/events.
+ * Both carry the complete current state, so they can be handled the same way.
+ */
+public record UserEvent(
         @NotNull UUID eventId,
-        @NotNull @Pattern(regexp = "user\\.account\\.registered\\.v1") String eventType,
+        @NotNull @Pattern(regexp = "user\\.account\\.(registered|updated)\\.v1") String eventType,
         @NotNull @Valid Data data) {
 
     public record Data(

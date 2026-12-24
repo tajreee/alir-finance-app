@@ -33,10 +33,16 @@ func (f *fakeStore) FindUser(_ context.Context, id string) (User, error) {
 	return User{ID: id}, f.err
 }
 
-func (f *fakeStore) UpdateProfile(_ context.Context, id string, change ProfileChange) (User, error) {
+func (f *fakeStore) UpdateProfile(_ context.Context, id string, change ProfileChange, announce func(User) (outbox.Event, error)) (User, error) {
 	f.calls++
 	f.change = change
-	return User{ID: id}, f.err
+	if f.err != nil {
+		return User{}, f.err
+	}
+	var err error
+	user := User{ID: id, Email: "ana@example.com", DisplayName: "Ana", Currency: "IDR", Timezone: "Asia/Makassar", Version: 2}
+	f.event, err = announce(user)
+	return user, err
 }
 
 type fakeHasher struct{ err error }
@@ -69,32 +75,48 @@ func TestRegisterSavesUserAndEvent(t *testing.T) {
 	}
 }
 
-// This is the contract other services rely on, so check the real schema file.
-func TestRegisteredEventMatchesContract(t *testing.T) {
-	compiler := jsonschema.NewCompiler()
-	compiler.AssertFormat()
-	schema, err := compiler.Compile("../../../contracts/events/user.account.registered.v1.schema.json")
-	if err != nil {
-		t.Fatal(err)
+// These are the contracts other services rely on, so check the real schema files.
+func TestEventsMatchTheirContracts(t *testing.T) {
+	const id = "8d8f3a52-7a4b-4c64-8f0e-6d0a3b1c2e4f"
+	zone := "Asia/Makassar"
+	tests := []struct {
+		name, topic string
+		act         func(*Service) error
+	}{
+		{"user.account.registered.v1", RegisteredTopic, func(s *Service) error { _, err := s.Register(t.Context(), valid()); return err }},
+		{"user.account.updated.v1", UpdatedTopic, func(s *Service) error {
+			_, err := s.UpdateProfile(t.Context(), id, ProfileChange{Timezone: &zone})
+			return err
+		}},
 	}
-	store := &fakeStore{}
-	if _, err := NewService(store, fakeHasher{}).Register(t.Context(), valid()); err != nil {
-		t.Fatal(err)
-	}
-	event, err := jsonschema.UnmarshalJSON(bytes.NewReader(store.event.Payload))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := schema.Validate(event); err != nil {
-		t.Error(err)
-	}
-	if id := event.(map[string]any)["eventId"]; id != store.event.ID {
-		t.Errorf("eventId = %v, want %s", id, store.event.ID)
-	}
-	for _, private := range []string{"ana", "Ana", "example.com", "password", "hashed"} {
-		if bytes.Contains(store.event.Payload, []byte(private)) {
-			t.Errorf("the event contains private data: %q", private)
-		}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			compiler := jsonschema.NewCompiler()
+			compiler.AssertFormat()
+			schema, err := compiler.Compile("../../../contracts/events/" + tt.name + ".schema.json")
+			if err != nil {
+				t.Fatal(err)
+			}
+			store := &fakeStore{}
+			if err := tt.act(NewService(store, fakeHasher{})); err != nil {
+				t.Fatal(err)
+			}
+			event, err := jsonschema.UnmarshalJSON(bytes.NewReader(store.event.Payload))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := schema.Validate(event); err != nil {
+				t.Error(err)
+			}
+			if got := event.(map[string]any)["eventId"]; got != store.event.ID || store.event.Topic != tt.topic {
+				t.Errorf("eventId = %v, topic = %s, want %s and %s", got, store.event.Topic, store.event.ID, tt.topic)
+			}
+			for _, private := range []string{"ana", "Ana", "example.com", "password", "hashed"} {
+				if bytes.Contains(store.event.Payload, []byte(private)) {
+					t.Errorf("the event contains private data: %q", private)
+				}
+			}
+		})
 	}
 }
 

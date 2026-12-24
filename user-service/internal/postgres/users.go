@@ -30,12 +30,7 @@ func (s *UserStore) CreateUser(ctx context.Context, user users.User, passwordHas
 		if err != nil {
 			return fmt.Errorf("insert user: %w", err)
 		}
-		_, err = tx.Exec(ctx, `INSERT INTO outbox_events (id, topic, payload) VALUES ($1, $2, $3)`,
-			event.ID, event.Topic, event.Payload)
-		if err != nil {
-			return fmt.Errorf("insert event: %w", err)
-		}
-		return nil
+		return insertEvent(ctx, tx, event)
 	})
 	// The database decides who was first, so two simultaneous registrations
 	// with the same address cannot both succeed.
@@ -56,15 +51,37 @@ func (s *UserStore) FindUser(ctx context.Context, id string) (users.User, error)
 // UpdateProfile changes the fields that are set. COALESCE keeps the current
 // value when the new one is NULL. Doing it in one statement means that two
 // simultaneous changes to different fields cannot undo each other.
-func (s *UserStore) UpdateProfile(ctx context.Context, id string, change users.ProfileChange) (users.User, error) {
-	return scanUser(s.pool.QueryRow(ctx, `
-		UPDATE users SET
-			display_name = COALESCE($2, display_name),
-			timezone     = COALESCE($3, timezone),
-			version      = version + 1,
-			updated_at   = now()
-		WHERE id = $1
-		RETURNING `+userColumns, id, change.DisplayName, change.Timezone))
+func (s *UserStore) UpdateProfile(ctx context.Context, id string, change users.ProfileChange, announce func(users.User) (outbox.Event, error)) (user users.User, err error) {
+	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		user, err = scanUser(tx.QueryRow(ctx, `
+			UPDATE users SET
+				display_name = COALESCE($2, display_name),
+				timezone     = COALESCE($3, timezone),
+				version      = version + 1,
+				updated_at   = now()
+			WHERE id = $1
+			RETURNING `+userColumns, id, change.DisplayName, change.Timezone))
+		if err != nil {
+			return err
+		}
+		event, err := announce(user) // only now is the new version known
+		if err != nil {
+			return err
+		}
+		return insertEvent(ctx, tx, event)
+	})
+	if err != nil {
+		return users.User{}, err
+	}
+	return user, nil
+}
+
+func insertEvent(ctx context.Context, tx pgx.Tx, event outbox.Event) error {
+	_, err := tx.Exec(ctx, `INSERT INTO outbox_events (id, topic, payload) VALUES ($1, $2, $3)`, event.ID, event.Topic, event.Payload)
+	if err != nil {
+		return fmt.Errorf("insert event: %w", err)
+	}
+	return nil
 }
 
 func scanUser(row pgx.Row) (users.User, error) {

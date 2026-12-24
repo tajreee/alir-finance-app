@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+
+	"finance/user-service/internal/outbox"
 )
 
 // ErrNotFound means there is no user with the given ID.
@@ -26,7 +28,7 @@ func (s *Service) Get(ctx context.Context, id string) (User, error) {
 	return user, nil
 }
 
-// UpdateProfile changes a user and returns the result. It returns a
+// UpdateProfile changes a user, announces it, and returns the result. It returns a
 // *ValidationError for invalid values and ErrNotFound for an unknown user.
 func (s *Service) UpdateProfile(ctx context.Context, id string, change ProfileChange) (User, error) {
 	var problems []FieldError
@@ -43,7 +45,9 @@ func (s *Service) UpdateProfile(ctx context.Context, id string, change ProfileCh
 	if problems != nil {
 		return User{}, &ValidationError{problems}
 	}
-	user, err := s.store.UpdateProfile(ctx, id, change)
+	user, err := s.store.UpdateProfile(ctx, id, change, func(changed User) (outbox.Event, error) {
+		return newEvent(UpdatedTopic, changed, s.now().UTC())
+	})
 	if err != nil {
 		return User{}, fmt.Errorf("update user: %w", err)
 	}

@@ -3,6 +3,7 @@ package users
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	"finance/user-service/internal/outbox"
@@ -10,13 +11,17 @@ import (
 	"github.com/google/uuid"
 )
 
-// RegisteredTopic is where the event about a new user is published.
-const RegisteredTopic = "finance/user/account/registered/v1"
+// RegisteredTopic is where the event about a new user is published, and
+// UpdatedTopic the one about a changed profile.
+const (
+	RegisteredTopic = "finance/user/account/registered/v1"
+	UpdatedTopic    = "finance/user/account/updated/v1"
+)
 
-// registeredEvent builds the event described in
-// contracts/events/user.account.registered.v1.schema.json. It leaves out the
-// email address and name, because no consumer needs them.
-func registeredEvent(user User) (outbox.Event, error) {
+// newEvent builds an event with the current state of a user, as described in
+// contracts/events. It leaves out the email address and name, because no
+// consumer needs them.
+func newEvent(topic string, user User, occurredAt time.Time) (outbox.Event, error) {
 	type data struct {
 		UserID   string `json:"userId"`
 		Version  int    `json:"version"`
@@ -29,9 +34,9 @@ func registeredEvent(user User) (outbox.Event, error) {
 		EventType  string    `json:"eventType"`
 		OccurredAt time.Time `json:"occurredAt"`
 		Data       data      `json:"data"`
-	}{id, "user.account.registered.v1", user.CreatedAt, data{user.ID, user.Version, user.Currency, user.Timezone}})
+	}{id, strings.ReplaceAll(strings.TrimPrefix(topic, "finance/"), "/", "."), occurredAt, data{user.ID, user.Version, user.Currency, user.Timezone}})
 	if err != nil {
-		return outbox.Event{}, fmt.Errorf("encode registered event: %w", err)
+		return outbox.Event{}, fmt.Errorf("encode event: %w", err)
 	}
-	return outbox.Event{ID: id, Topic: RegisteredTopic, Payload: payload}, nil
+	return outbox.Event{ID: id, Topic: topic, Payload: payload}, nil
 }

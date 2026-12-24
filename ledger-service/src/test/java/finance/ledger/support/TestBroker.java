@@ -31,6 +31,7 @@ public final class TestBroker {
         user("ledger-service", "finance/ledger/>");
         user("user-service", "finance/user/>");
         queue("q.ledger.user-events", "finance/user/account/registered/v1");
+        create("/queues/q.ledger.user-events/subscriptions", "{'subscriptionTopic':'finance/user/account/updated/v1'}");
         queue("q.report.ledger-events", "finance/ledger/>");
     }
 

@@ -1,0 +1,11 @@
+{
+  "eventId": "5b0c7e0e-2f3d-4f0e-9a53-0d6b2c1f7a11",
+  "eventType": "user.account.updated.v1",
+  "occurredAt": "2026-12-22T08:30:00Z",
+  "data": {
+    "userId": "5b1d3c52-7f0e-4d0b-8a39-2f6f1f0f9a10",
+    "version": 2,
+    "currency": "USD",
+    "timezone": "Asia/Makassar"
+  }
+}

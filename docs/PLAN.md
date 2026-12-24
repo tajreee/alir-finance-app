@@ -55,6 +55,7 @@ Pattern: `finance/{domain}/{entity}/{action}/v{n}`
 | Topic | Publisher | Consumers | Purpose |
 |---|---|---|---|
 | `finance/user/account/registered/v1` | user | ledger | Create default categories |
+| `finance/user/account/updated/v1` | user | ledger | Keep the timezone up to date, for recurring transactions |
 | `finance/ledger/transaction/{created,updated,deleted}/v1` | ledger | budget, report | Update budget usage and reports |
 | `finance/ledger/account/changed/v1` | ledger | report | Net worth |
 | `finance/ledger/category/changed/v1` | ledger | budget, report | Names and types |
@@ -170,12 +171,12 @@ Testing: unit tests for domain rules, integration tests against a real PostgreSQ
 ## 9. Open decisions
 
 1. **Frontend framework:** deferred to phase 7.
-2. **Timezone changes:** a user can change their timezone, but only the `registered` event carries it, so other services do not hear about the change. If recurring transactions need the user's timezone, add a `finance/user/account/updated/v1` event before phase 4.
 
 ### Decided
 
 - **Currency (2026-12-24):** rupiah only. Every user keeps one currency, and v1 has no second one for dollars.
 - **Java (2026-12-24):** Java 25, the newest version with long-term support. Java 27 is newer, but its updates end in March 2027.
 - **Spring Boot (2026-12-24):** 4.2, supported until December 2027.
+- **Timezone changes (2026-12-24):** `user-service` publishes `updated` when a profile changes ([guide](solace/adding-an-event.md)).
 - **Database access from Java (2026-12-24):** JPA with Hibernate. The Go services stay on pgx.
 - **Solace from Java (2026-12-24):** JCSMP, the plain Java API, used directly. It is not known which API your job uses. The ideas (queues, acknowledgement, redelivery) are the same in all of them.

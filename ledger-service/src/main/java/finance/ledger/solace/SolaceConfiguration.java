@@ -6,7 +6,7 @@ import com.solacesystems.jcsmp.JCSMPFactory;
 import com.solacesystems.jcsmp.JCSMPProperties;
 import com.solacesystems.jcsmp.JCSMPSession;
 import finance.ledger.outbox.OutboxReader;
-import finance.ledger.user.RegistrationHandler;
+import finance.ledger.user.UserEventHandler;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -57,7 +57,7 @@ class SolaceConfiguration {
     }
 
     @Bean
-    UserEventsConsumer userEventsConsumer(Settings settings, RegistrationHandler handler, JsonMapper json) {
+    UserEventsConsumer userEventsConsumer(Settings settings, UserEventHandler handler, JsonMapper json) {
         return new UserEventsConsumer(settings::connect, handler, json);
     }
 

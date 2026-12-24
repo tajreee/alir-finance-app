@@ -1,7 +1,11 @@
 package postgres
 
 import (
+	"bytes"
 	"errors"
+	"fmt"
+	"os"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -11,6 +15,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
 func newTestStore(t *testing.T) (*UserStore, *pgxpool.Pool) {
@@ -98,7 +103,7 @@ func TestOnlyOneOfManySimultaneousRegistrationsWins(t *testing.T) {
 }
 
 func TestFindAndUpdateUser(t *testing.T) {
-	store, _ := newTestStore(t)
+	store, pool := newTestStore(t)
 	want, event := newUser("ana@example.com")
 	other, otherEvent := newUser("budi@example.com")
 	if err := errors.Join(store.CreateUser(t.Context(), want, "hash", event), store.CreateUser(t.Context(), other, "hash", otherEvent)); err != nil {
@@ -108,24 +113,86 @@ func TestFindAndUpdateUser(t *testing.T) {
 		t.Errorf("found %+v, error = %v, want %+v", got, err, want)
 	}
 
+	announce := func(u users.User) (outbox.Event, error) {
+		return outbox.Event{ID: uuid.NewString(), Topic: users.UpdatedTopic, Payload: fmt.Appendf(nil, `{"version": %d}`, u.Version)}, nil
+	}
 	name, zone := "Ana Baru", "Asia/Makassar"
 	want.DisplayName, want.Version = name, 2
-	if got, err := store.UpdateProfile(t.Context(), want.ID, users.ProfileChange{DisplayName: &name}); err != nil || got != want {
+	if got, err := store.UpdateProfile(t.Context(), want.ID, users.ProfileChange{DisplayName: &name}, announce); err != nil || got != want {
 		t.Errorf("updated %+v, error = %v, want %+v", got, err, want)
 	}
 	want.Timezone, want.Version = zone, 3
-	if got, err := store.UpdateProfile(t.Context(), want.ID, users.ProfileChange{Timezone: &zone}); err != nil || got != want {
+	if got, err := store.UpdateProfile(t.Context(), want.ID, users.ProfileChange{Timezone: &zone}, announce); err != nil || got != want {
 		t.Errorf("updated %+v, error = %v, want %+v", got, err, want)
 	}
 	if got, err := store.FindUser(t.Context(), other.ID); err != nil || got != other {
 		t.Errorf("another user changed: %+v, error = %v", got, err)
 	}
 
+	var versions string
+	err := pool.QueryRow(t.Context(), `SELECT string_agg(payload ->> 'version', ',' ORDER BY position) FROM outbox_events WHERE topic = $1`, users.UpdatedTopic).Scan(&versions)
+	if err != nil || versions != "2,3" {
+		t.Errorf("announced versions %q, error = %v, want 2,3", versions, err)
+	}
+
+	// Without the event, the change must not be saved either.
+	broken := func(users.User) (outbox.Event, error) { return outbox.Event{}, errors.New("no event") }
+	if _, err := store.UpdateProfile(t.Context(), want.ID, users.ProfileChange{DisplayName: &zone}, broken); err == nil {
+		t.Error("a change without an event was accepted")
+	}
+	if got, err := store.FindUser(t.Context(), want.ID); err != nil || got != want {
+		t.Errorf("the change was saved without its event: %+v, error = %v", got, err)
+	}
+
 	unknown := uuid.NewString()
 	if _, err := store.FindUser(t.Context(), unknown); !errors.Is(err, users.ErrNotFound) {
 		t.Errorf("find unknown: error = %v", err)
 	}
-	if _, err := store.UpdateProfile(t.Context(), unknown, users.ProfileChange{DisplayName: &name}); !errors.Is(err, users.ErrNotFound) {
+	if _, err := store.UpdateProfile(t.Context(), unknown, users.ProfileChange{DisplayName: &name}, announce); !errors.Is(err, users.ErrNotFound) {
 		t.Errorf("update unknown: error = %v", err)
+	}
+}
+
+// Users who changed their profile before the event existed are announced once.
+func TestMigrationAnnouncesEarlierChanges(t *testing.T) {
+	pool := newTestPool(t)
+	if _, err := Migrate(t.Context(), pool); err != nil {
+		t.Fatal(err)
+	}
+	store := NewUserStore(pool)
+	ana, event := newUser("ana@example.com")
+	budi, otherEvent := newUser("budi@example.com")
+	ana.Version, ana.Timezone = 3, "Asia/Makassar"
+	if err := errors.Join(store.CreateUser(t.Context(), ana, "hash", event), store.CreateUser(t.Context(), budi, "hash", otherEvent)); err != nil {
+		t.Fatal(err)
+	}
+	migration, err := os.ReadFile("migrations/00004_announce_changed_profiles.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	up, _, _ := strings.Cut(string(migration), "-- +goose Down")
+	if _, err := pool.Exec(t.Context(), up); err != nil {
+		t.Fatal(err)
+	}
+	var id string
+	var payload []byte
+	if err := pool.QueryRow(t.Context(), `SELECT id, payload FROM outbox_events WHERE topic = $1`, users.UpdatedTopic).Scan(&id, &payload); err != nil {
+		t.Fatal(err)
+	}
+	compiler := jsonschema.NewCompiler()
+	compiler.AssertFormat()
+	schema, err := compiler.Compile("../../../contracts/events/user.account.updated.v1.schema.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := jsonschema.UnmarshalJSON(bytes.NewReader(payload))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := schema.Validate(got); err != nil {
+		t.Error(err)
+	}
+	if !strings.Contains(string(payload), id) || !strings.Contains(string(payload), ana.ID) || !strings.Contains(string(payload), "Asia/Makassar") {
+		t.Errorf("payload = %s", payload)
 	}
 }

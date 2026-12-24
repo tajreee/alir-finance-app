@@ -17,8 +17,8 @@ import com.solacesystems.jcsmp.JCSMPStreamingPublishCorrelatingEventHandler;
 import com.solacesystems.jcsmp.XMLMessageProducer;
 import finance.ledger.support.ApiTest;
 import finance.ledger.support.TestBroker;
-import finance.ledger.user.RegistrationHandler;
-import finance.ledger.user.UserRegistered;
+import finance.ledger.user.UserEventHandler;
+import finance.ledger.user.UserEvent;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.UUID;
@@ -43,7 +43,7 @@ class SolaceTest extends ApiTest {
     private static XMLMessageProducer producer;
 
     @MockitoSpyBean
-    private RegistrationHandler handler;
+    private UserEventHandler handler;
 
     private UUID user;
     private int dead;
@@ -87,13 +87,23 @@ class SolaceTest extends ApiTest {
                  "data":{"userId":"%s","version":1,"currency":"IDR","timezone":"Asia/Jakarta"}}""".formatted(event, user);
     }
 
+    private static String updated(UUID user, int version, String timezone) {
+        return registered(UUID.randomUUID(), user).replace("registered.v1", "updated.v1")
+                .replace("\"version\":1", "\"version\":" + version).replace("Asia/Jakarta", timezone);
+    }
+
+    private String timezone(UUID user) {
+        return sql.sql("SELECT timezone FROM users WHERE id = ?").param(user).query(String.class).optional().orElse("");
+    }
+
     /** Publishes like user-service does. */
     private static void publish(String body) throws JCSMPException {
         var message = JCSMPFactory.onlyInstance().createMessage(BytesMessage.class);
         message.setData(body.getBytes(StandardCharsets.UTF_8));
         message.setDeliveryMode(DeliveryMode.PERSISTENT);
         message.setDMQEligible(true);
-        producer.send(message, JCSMPFactory.onlyInstance().createTopic("finance/user/account/registered/v1"));
+        producer.send(message, JCSMPFactory.onlyInstance().createTopic(
+                body.contains("updated.v1") ? "finance/user/account/updated/v1" : "finance/user/account/registered/v1"));
     }
 
     private int categories(UUID user) {
@@ -104,7 +114,7 @@ class SolaceTest extends ApiTest {
         await().atMost(Duration.ofSeconds(20)).until(() -> BROKER.messages(IN) == 0);
     }
 
-    private UserRegistered about(UUID user) {
+    private UserEvent about(UUID user) {
         return argThat(event -> event != null && event.data().userId().equals(user));
     }
 
@@ -129,6 +139,27 @@ class SolaceTest extends ApiTest {
         awaitQueueEmpty();
         assertThat(categories(user)).isEqualTo(10);
         assertThat(BROKER.messages(IN + "_dmq")).isEqualTo(dead);
+    }
+
+    @Test
+    void aChangedTimezoneIsTakenOverAndOldEventsAreIgnored() throws Exception {
+        publish(registered(UUID.randomUUID(), user));
+        publish(updated(user, 3, "Asia/Jayapura"));
+        publish(updated(user, 2, "Asia/Makassar")); // arrives late
+        verify(handler, org.mockito.Mockito.timeout(20_000).times(3)).handle(about(user));
+        awaitQueueEmpty();
+        assertThat(timezone(user)).isEqualTo("Asia/Jayapura");
+        assertThat(categories(user)).isEqualTo(10);
+    }
+
+    @Test
+    void aChangeCanArriveBeforeTheRegistration() throws Exception {
+        publish(updated(user, 2, "Asia/Makassar"));
+        publish(registered(UUID.randomUUID(), user));
+        verify(handler, org.mockito.Mockito.timeout(20_000).times(2)).handle(about(user));
+        awaitQueueEmpty();
+        assertThat(timezone(user)).isEqualTo("Asia/Makassar");
+        assertThat(categories(user)).isEqualTo(10);
     }
 
     @Test

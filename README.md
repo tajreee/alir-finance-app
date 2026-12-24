@@ -56,6 +56,7 @@ foreach ($s in Get-ChildItem events\*.schema.json) {
 - [Publish to Solace from Go](docs/solace/02-publish-from-go.md)
 - [Read Solace events in Java](docs/solace/03-consume-in-java.md)
 - [Publish to Solace from Java](docs/solace/04-publish-from-java.md)
+- [Add a new event to a running system](docs/solace/adding-an-event.md)
 - [How login, tokens, and Redis work](docs/guides/login-and-redis.md)
 - [How the gateway works](docs/guides/gateway.md)
 - [Spring Boot basics](docs/guides/spring-boot-basics.md)

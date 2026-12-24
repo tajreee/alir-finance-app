@@ -1,4 +1,4 @@
-# Checks your work for TODO(solace-1). Reads the broker configuration, changes nothing.
+# Checks the broker configuration: your work for TODO(solace-1), and what update.ps1 added since. Changes nothing.
 #   powershell -ExecutionPolicy Bypass -File infra\solace\check.ps1
 param([string]$Vpn)
 $ErrorActionPreference = 'Stop'
@@ -76,7 +76,7 @@ foreach ($name in 'user-service', 'ledger-service', 'budget-service', 'report-se
 $ledger = 'finance/ledger/transaction/created/v1', 'finance/ledger/transaction/updated/v1',
           'finance/ledger/transaction/deleted/v1', 'finance/ledger/category/changed/v1'
 $expected = @(
-    @{ Queue = 'q.ledger.user-events';   Owner = 'ledger-service'; Topics = @('finance/user/account/registered/v1') }
+    @{ Queue = 'q.ledger.user-events';   Owner = 'ledger-service'; Topics = @('finance/user/account/registered/v1', 'finance/user/account/updated/v1') }
     @{ Queue = 'q.budget.ledger-events'; Owner = 'budget-service'; Topics = $ledger }
     @{ Queue = 'q.report.ledger-events'; Owner = 'report-service'; Topics = $ledger + 'finance/ledger/account/changed/v1' }
 )
@@ -97,4 +97,4 @@ foreach ($e in $expected) {
 }
 
 if ($script:failed) { Write-Host "`n$($script:failed) item(s) left."; exit 1 }
-Write-Host "`nTODO(solace-1) is complete." -ForegroundColor Green
+Write-Host "`nThe broker is configured correctly." -ForegroundColor Green

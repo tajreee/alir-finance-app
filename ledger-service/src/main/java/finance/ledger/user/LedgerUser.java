@@ -28,4 +28,8 @@ public class LedgerUser {
     public String getCurrency() {
         return currency;
     }
+
+    public String getTimezone() {
+        return timezone;
+    }
 }
