@@ -38,3 +38,4 @@ npx -p ajv-cli@5 -p ajv-formats@2 ajv validate --spec=draft2020 -c ajv-formats -
 - [Publish to Solace from Go](docs/solace/02-publish-from-go.md)
 - [How login, tokens, and Redis work](docs/guides/login-and-redis.md)
 - [How the gateway works](docs/guides/gateway.md)
+- [Spring Boot basics](docs/guides/spring-boot-basics.md)

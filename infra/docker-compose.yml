@@ -85,6 +85,22 @@ services:
       - "127.0.0.1:8000:8000"
     networks: [finance]
 
+  # Started with "dev.ps1 docker" in ledger-service.
+  ledger-service:
+    profiles: [app]
+    build: ../ledger-service
+    container_name: finance-ledger-service
+    mem_limit: 512m
+    environment:
+      HTTP_HOST: 0.0.0.0
+      # Unencrypted, which is acceptable only because the database is on this computer.
+      DATABASE_URL: jdbc:postgresql://host.docker.internal:5432/ledger_db?sslmode=disable
+      DATABASE_USERNAME: ledger_svc
+      DATABASE_PASSWORD: ${LEDGER_DB_PASSWORD}
+    ports:
+      - "127.0.0.1:8002:8002"
+    networks: [finance]
+
   # Runs the Solace tests, with "dev.ps1 test-solace" in user-service.
   user-service-solace-test:
     profiles: [test]

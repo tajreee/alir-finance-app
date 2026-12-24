@@ -1,6 +1,6 @@
 # Finance App: Architecture and Build Plan
 
-Status: approved. Phase 0 is complete. Phase 1 (identity) was completed on 2026-12-23 and phase 2 (gateway) on 2026-12-24. Phase 3 (ledger) is next.
+Status: approved. Phase 0 is complete. Phase 1 (identity) was completed on 2026-12-23 and phase 2 (gateway) on 2026-12-24. Phase 3 (ledger) is in progress: the empty service runs.
 
 ## 1. Goals
 
@@ -121,10 +121,10 @@ Budget and report can be built and tested against the fake, but they only work e
 
 - **The Go API is not supported natively on Windows**, only through WSL2. It wraps a C library using cgo. The Go services will therefore run in Linux containers. The Solace adapter sits behind a `solace` build tag, so all other code still builds and tests directly on Windows.
 - Use a Debian-based Go image. Solace recommends against Go versions newer than 1.22.4 on Alpine.
-- The Solace Spring Boot BOM lists support for Spring Boot 2.2.4 to 4.0.3. Choose the Spring Boot version from that table, not simply the newest release.
+- The Solace starters for Spring Boot follow new Spring Boot versions with a delay. We use the plain library `sol-jcsmp` instead, which does not depend on Spring.
 - The broker manager normally uses port 8080, but Jenkins already uses it on this machine. It is published on 8081 instead.
 
-For Java, start with the plain Solace Java starter. The Spring Cloud Stream binder hides most of the concepts you want to learn. Check which one your job uses, because that should decide it.
+For Java we use JCSMP, the plain Java API, because it shows how Solace works. JMS is the standard API that also works with other brokers, and the Spring Cloud Stream binder hides most of the concepts. To find out what your job uses, look in a `pom.xml` or `build.gradle` there for `sol-jcsmp` or `solace-java-spring-boot-starter` (JCSMP), `sol-jms` or `solace-jms-spring-boot-starter` (JMS), or `spring-cloud-starter-stream-solace` (Spring Cloud Stream).
 
 References:
 - [Go API guide](https://docs.solace.com/API/API-Developer-Guide-Go/Go-API-Dev-Guide.htm)
@@ -169,8 +169,12 @@ Testing: unit tests for domain rules, integration tests against a real PostgreSQ
 
 ## 9. Open decisions
 
-1. **Second currency:** the default is Indonesian rupiah (IDR), but US dollars (USD) are sometimes used too. The v1 rule of one currency per user does not cover that. Decide before phase 3 whether each account gets its own currency, and how reports then add them up.
-2. **Solace Java API:** does your job use the plain Java API (JCSMP), JMS, or Spring Cloud Stream? Needed before phase 3.
-3. **JDK:** none is installed. Needed before phase 3; the version follows from the Spring Boot choice.
-4. **Frontend framework:** deferred to phase 7.
-5. **Timezone changes:** a user can change their timezone, but only the `registered` event carries it, so other services do not hear about the change. If recurring transactions need the user's timezone, add a `finance/user/account/updated/v1` event before phase 4.
+1. **Frontend framework:** deferred to phase 7.
+2. **Timezone changes:** a user can change their timezone, but only the `registered` event carries it, so other services do not hear about the change. If recurring transactions need the user's timezone, add a `finance/user/account/updated/v1` event before phase 4.
+
+### Decided
+
+- **Currency (2026-12-24):** rupiah only. Every user keeps one currency, and v1 has no second one for dollars.
+- **Java (2026-12-24):** Java 25, the newest version with long-term support. Java 27 is newer, but its updates end in March 2027.
+- **Spring Boot (2026-12-24):** 4.2, supported until December 2027.
+- **Solace from Java (2026-12-24):** JCSMP, the plain Java API, used directly. It is not known which API your job uses. The ideas (queues, acknowledgement, redelivery) are the same in all of them.
