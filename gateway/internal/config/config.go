@@ -15,6 +15,7 @@ type Config struct {
 	UserService    *url.URL
 	LedgerService  *url.URL
 	BudgetService  *url.URL
+	ReportService  *url.URL
 	RedisURL       string
 	AllowedOrigins []string // websites that may use the API from a browser
 }
@@ -29,7 +30,8 @@ func Load(getenv func(string) string) (Config, error) {
 	userService, err1 := service(getenv, "USER_SERVICE_URL", "8001")
 	ledgerService, err2 := service(getenv, "LEDGER_SERVICE_URL", "8002")
 	budgetService, err3 := service(getenv, "BUDGET_SERVICE_URL", "8003")
-	if err := errors.Join(err1, err2, err3); err != nil {
+	reportService, err4 := service(getenv, "REPORT_SERVICE_URL", "8004")
+	if err := errors.Join(err1, err2, err3, err4); err != nil {
 		return Config{}, err
 	}
 	redisURL := getenv("REDIS_URL")
@@ -46,7 +48,7 @@ func Load(getenv func(string) string) (Config, error) {
 		}
 		origins = append(origins, origin)
 	}
-	return Config{addr, userService, ledgerService, budgetService, redisURL, origins}, nil
+	return Config{addr, userService, ledgerService, budgetService, reportService, redisURL, origins}, nil
 }
 
 func service(getenv func(string) string, name, port string) (*url.URL, error) {

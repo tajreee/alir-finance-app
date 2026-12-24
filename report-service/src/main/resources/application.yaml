@@ -1,0 +1,57 @@
+# ${NAME} is read from an environment variable. ${NAME:x} uses x if it is not set.
+spring:
+  application:
+    name: report-service
+  datasource:
+    url: ${DATABASE_URL}
+    username: ${DATABASE_USERNAME}
+    password: ${DATABASE_PASSWORD}
+    hikari:
+      connection-timeout: 3000 # milliseconds; the default of 30 seconds is too long for a user
+  jpa:
+    hibernate:
+      ddl-auto: validate # Flyway creates the tables, Hibernate only checks that they fit
+    open-in-view: false # no database access after a service method has ended
+  jackson:
+    # An amount of 1.9 in an event must not silently become 1.
+    deserialization:
+      accept-float-as-int: false
+    mapper:
+      allow-coercion-of-scalars: false
+  mvc:
+    problemdetails:
+      enabled: true # errors in the RFC 9457 format, like the other services
+
+server:
+  # Local by default. A container sets 0.0.0.0 to accept outside traffic.
+  address: ${HTTP_HOST:127.0.0.1}
+  port: ${HTTP_PORT:8004}
+
+management:
+  endpoints:
+    web:
+      # Only the health check, at /healthz like the other services.
+      exposure:
+        include: health
+      base-path: /
+      path-mapping:
+        health: healthz
+  endpoint:
+    health:
+      probes:
+        enabled: false # extra checks for Kubernetes, which we do not use
+
+logging:
+  structured:
+    format:
+      console: logstash # one JSON object per line
+
+report:
+  # Public keys of user-service, for checking access tokens
+  jwks-url: ${USER_SERVICE_JWKS_URL}
+  # Without a host the service runs without Solace, and events stay in the queue.
+  solace:
+    host: ${SOLACE_HOST:}
+    vpn: ${SOLACE_VPN:}
+    username: ${SOLACE_USERNAME:}
+    password: ${SOLACE_PASSWORD:}

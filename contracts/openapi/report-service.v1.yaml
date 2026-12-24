@@ -1,0 +1,166 @@
+openapi: 3.1.0
+info:
+  title: Report service
+  version: 1.0.0
+  description: >
+    Reports about months. Amounts are whole numbers in minor units, as in the
+    ledger. The numbers come from events of the ledger, so they follow a change
+    there after a moment, not immediately. Every request concerns the user in
+    the access token, and can be answered with 401, 503 (try again in a moment)
+    or 500, and through the gateway also with 403, 429, 502 or 504.
+servers:
+  - url: http://localhost:8000
+    description: Through the gateway, for all clients
+  - url: http://localhost:8004
+    description: Directly, for local development
+security:
+  - bearerAuth: []
+tags:
+  - name: reports
+paths:
+  /api/v1/reports/income-statement:
+    get:
+      tags: [reports]
+      operationId: getIncomeStatement
+      summary: Income and expenses per month
+      description: Transfers between own accounts are neither.
+      parameters:
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+      responses:
+        '200':
+          description: The totals, and one entry per month, also for months in which nothing happened
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IncomeStatement' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/reports/categories:
+    get:
+      tags: [reports]
+      operationId: getCategoryReport
+      summary: Spending or income per category, largest first
+      parameters:
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - { name: kind, in: query, schema: { type: string, enum: [INCOME, EXPENSE], default: EXPENSE } }
+      responses:
+        '200':
+          description: The categories that were used in these months
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CategoryReport' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/reports/net-worth:
+    get:
+      tags: [reports]
+      operationId: getNetWorth
+      summary: What the user has minus what the user owes, at the end of each month
+      description: >
+        Opening balances have no date and count from the beginning. Includes
+        transactions that were entered for a future date in that month.
+      parameters:
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+      responses:
+        '200':
+          description: One entry per month
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/NetWorth' } }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: The access token from user-service
+  parameters:
+    From:
+      name: from
+      in: query
+      required: true
+      description: First month
+      schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$', examples: ['2026-01'] }
+    To:
+      name: to
+      in: query
+      required: true
+      description: Last month. The range can have at most 120 months.
+      schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$', examples: ['2026-12'] }
+  responses:
+    InvalidRequest:
+      description: A parameter is missing or wrong
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Unauthorized:
+      description: The access token is missing, invalid or expired
+      headers:
+        WWW-Authenticate: { description: Bearer, schema: { type: string } }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    IncomeStatement:
+      type: object
+      required: [income, expenses, net, months]
+      properties:
+        income: { type: integer, format: int64 }
+        expenses: { type: integer, format: int64 }
+        net: { type: integer, format: int64, description: Income minus expenses }
+        months:
+          type: array
+          items:
+            type: object
+            required: [month, income, expenses, net]
+            properties:
+              month: { type: string, examples: ['2026-12'] }
+              income: { type: integer, format: int64 }
+              expenses: { type: integer, format: int64 }
+              net: { type: integer, format: int64 }
+    CategoryReport:
+      type: object
+      required: [kind, total, categories]
+      properties:
+        kind: { type: string, enum: [INCOME, EXPENSE] }
+        total: { type: integer, format: int64 }
+        categories:
+          type: array
+          items:
+            type: object
+            required: [categoryId, name, amount, percent]
+            properties:
+              categoryId: { type: string, format: uuid }
+              name: { type: [string, 'null'], description: Empty for a moment after a category was created }
+              amount: { type: integer, format: int64 }
+              percent: { type: number, description: 'Share of the total, with one decimal' }
+    NetWorth:
+      type: object
+      required: [month, assets, liabilities, netWorth]
+      properties:
+        month: { type: string, examples: ['2026-12'] }
+        assets: { type: integer, format: int64, description: 'Cash, bank accounts and e-wallets' }
+        liabilities: { type: integer, format: int64, description: 'Credit cards and loans, as a positive number' }
+        netWorth: { type: integer, format: int64, description: Assets minus liabilities }
+    Problem:
+      description: RFC 9457 problem details
+      type: object
+      required: [title, status]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        errors:
+          description: One entry per invalid field, if the service knows which one it is
+          type: array
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              field: { type: string }
+              message: { type: string }

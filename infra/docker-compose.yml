@@ -89,6 +89,27 @@ services:
       - "127.0.0.1:8003:8003"
     networks: [finance]
 
+  # Started with "dev.ps1 docker" in report-service.
+  report-service:
+    profiles: [app]
+    build: ../report-service
+    container_name: finance-report-service
+    mem_limit: 512m
+    environment:
+      HTTP_HOST: 0.0.0.0
+      # Unencrypted, which is acceptable only because the database is on this computer.
+      DATABASE_URL: jdbc:postgresql://host.docker.internal:5432/report_db?sslmode=disable
+      DATABASE_USERNAME: report_svc
+      DATABASE_PASSWORD: ${REPORT_DB_PASSWORD}
+      USER_SERVICE_JWKS_URL: http://user-service:8001/.well-known/jwks.json
+      SOLACE_HOST: tcp://solace:55555
+      SOLACE_VPN: ${SOLACE_VPN}
+      SOLACE_USERNAME: report-service
+      SOLACE_PASSWORD: ${SOLACE_REPORT_SERVICE_PASSWORD}
+    ports:
+      - "127.0.0.1:8004:8004"
+    networks: [finance]
+
   # The only service that clients talk to. Started with "dev.ps1 docker" in gateway.
   gateway:
     profiles: [app]
@@ -99,6 +120,7 @@ services:
       USER_SERVICE_URL: http://user-service:8001
       LEDGER_SERVICE_URL: http://ledger-service:8002
       BUDGET_SERVICE_URL: http://budget-service:8003
+      REPORT_SERVICE_URL: http://report-service:8004
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
     ports:

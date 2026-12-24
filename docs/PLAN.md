@@ -1,6 +1,6 @@
 # Finance App: Architecture and Build Plan
 
-Status: approved. Phase 0 is complete. Phase 1 (identity) was completed on 2026-12-23 and phase 2 (gateway) on 2026-12-24. Phase 3 (ledger) was completed on 2026-12-24 too. Phase 4 (recurring transactions) was completed on 2026-12-24. Phase 5 (budgets) was completed on 2026-12-24. Phase 6 (reports) is next.
+Status: approved. Phase 0 is complete. Phase 1 (identity) was completed on 2026-12-23 and phase 2 (gateway) on 2026-12-24. Phase 3 (ledger) was completed on 2026-12-24 too. Phase 4 (recurring transactions) was completed on 2026-12-24. Phase 5 (budgets) was completed on 2026-12-24. Phase 6 (reports) was completed on 2026-12-24, and with it the backend. Phase 7 (frontend) is next.
 
 ## 1. Goals
 
@@ -113,10 +113,8 @@ You did tasks 1 and 2 yourself. From task 3 on, the code is written for you, tog
 | 3 | `ledger-service` (Java, [guide](solace/03-consume-in-java.md)) | Consume `q.ledger.user-events` and create categories | Consumer flows, client acknowledgement, redelivery |
 | 4 | `ledger-service` (Java, [guide](solace/04-publish-from-java.md)) | Publish transaction, account, and category events | Publishing from Java, acknowledgement callbacks |
 | 5 | `budget-service` (Go, [guide](solace/05-consume-in-go.md)) | Consume `q.budget.ledger-events` | Persistent receivers, wildcard subscriptions |
-| 6 | `report-service` (Java) | Consume `q.report.ledger-events` | Fan-out: one event reaching two queues |
-| 7 | Broker and consumers | Force a failure, then inspect and recover the message from the dead message queue | Poison messages, operations |
-
-Budget and report can be built and tested against the fake, but they only work end to end once tasks 4 to 6 are done.
+| 6 | `report-service` (Java, [guide](solace/06-fan-out.md)) | Consume `q.report.ledger-events` | Fan-out: one event reaching two queues |
+| 7 | Broker and consumers ([guide](solace/07-dead-messages.md)) | Force a failure, then inspect and recover the message from the dead message queue | Poison messages, operations |
 
 ### Constraints found in the Solace docs
 

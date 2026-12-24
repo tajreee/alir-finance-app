@@ -27,6 +27,7 @@ type Dependencies struct {
 	UserService    *url.URL
 	LedgerService  *url.URL
 	BudgetService  *url.URL
+	ReportService  *url.URL
 	Tokens         TokenVerifier
 	Limiter        Limiter
 	AllowedOrigins []string // websites that may use the API from a browser
@@ -39,6 +40,7 @@ type Dependencies struct {
 func NewHandler(d Dependencies) http.Handler {
 	users := forward("user-service", d.UserService, Timeout, d.Logger)
 	budget := signedIn(d.Tokens, d.Logger, forward("budget-service", d.BudgetService, Timeout, d.Logger))
+	report := signedIn(d.Tokens, d.Logger, forward("report-service", d.ReportService, Timeout, d.Logger))
 	ledger := signedIn(d.Tokens, d.Logger, forward("ledger-service", d.LedgerService, Timeout, d.Logger))
 
 	api := http.NewServeMux()
@@ -51,6 +53,7 @@ func NewHandler(d Dependencies) http.Handler {
 		"/api/v1/recurring-rules": ledger,
 		"/api/v1/budgets":         budget,
 		"/api/v1/budget-alerts":   budget,
+		"/api/v1/reports":         report,
 	} {
 		api.Handle(path, service)     // the list, such as /api/v1/accounts
 		api.Handle(path+"/", service) // one of them, such as /api/v1/accounts/{id}

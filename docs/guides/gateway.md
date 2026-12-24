@@ -12,7 +12,7 @@ client ──────────> gateway ──────────> u
                       │
                       ├────────────> ledger-service (port 8002)
                       ├────────────> budget-service (port 8003)
-                      └── later ───> report-service
+                      └────────────> report-service (port 8004)
 ```
 
 The gateway has no database and no business rules. It is like a receptionist: it knows which department handles a question, but does not answer it itself.
@@ -25,6 +25,7 @@ The gateway has no database and no business rules. It is like a receptionist: it
 | `/api/v1/users/...` | `user-service` | Yes |
 | `/api/v1/accounts`, `/categories`, `/transactions`, `/recurring-rules` | `ledger-service` | Yes |
 | `/api/v1/budgets`, `/budget-alerts` | `budget-service` | Yes |
+| `/api/v1/reports/...` | `report-service` | Yes |
 | `/healthz` | The gateway itself | No |
 | Anything else | `404` | |
 

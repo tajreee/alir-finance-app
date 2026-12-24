@@ -1,0 +1,6 @@
+target/
+*.md
+dev.ps1
+Dockerfile
+mvnw*
+.mvn/
