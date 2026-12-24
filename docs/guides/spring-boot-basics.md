@@ -1,6 +1,6 @@
 # Spring Boot basics, for someone who has seen the Go services
 
-This explains step 1 of phase 3: an empty `ledger-service` that starts, connects to its database, and reports its health. It has no accounts or transactions yet.
+This explains the frame of `ledger-service`: how it starts, connects to its database, and reports its health. What it does with money is in [the ledger guide](ledger.md).
 
 ## The biggest difference from Go
 
@@ -42,7 +42,7 @@ Read them in this order:
 | `pom.xml` | Libraries. The `parent` part chooses versions that work together, so most libraries have no version number |
 | `src/main/resources/application.yaml` | Settings |
 | `src/main/java/finance/ledger/LedgerApplication.java` | Starts the service |
-| `src/test/java/finance/ledger/HealthTest.java` | Tests |
+| `src/test/java/finance/ledger/HealthTest.java` | Tests of the health check |
 | `Dockerfile` | Builds the `.jar` with Maven, then copies it to an image that only has the Java runtime |
 
 `src/main` and `src/test` are Maven's standard folders. The folder `finance/ledger` matches the package name at the top of each file, which Java requires.
@@ -74,4 +74,4 @@ curl.exe -i http://localhost:8002/healthz
 
 1. Run `docker stop postgres` and ask for the health again. Then run `docker start postgres`. Does the ledger recover by itself?
 2. Open http://localhost:8000/healthz and then http://localhost:8002/healthz. They come from two different programs. Which ones?
-3. Can you reach the ledger through the gateway on port 8000? Look at the list in `gateway/internal/proxy/proxy.go` to see why.
+3. Open http://localhost:8002/api/v1/accounts and then http://localhost:8000/api/v1/accounts. Both say `401`. Who refuses you in each case?

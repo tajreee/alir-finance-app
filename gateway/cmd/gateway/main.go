@@ -50,7 +50,7 @@ func run(logger *slog.Logger) error {
 
 	server := &http.Server{
 		Handler: proxy.NewHandler(proxy.Dependencies{
-			UserService: cfg.UserService, Tokens: keys, Limiter: limiter,
+			UserService: cfg.UserService, LedgerService: cfg.LedgerService, Tokens: keys, Limiter: limiter,
 			AllowedOrigins: cfg.AllowedOrigins, Logger: logger,
 		}),
 		ReadHeaderTimeout: 5 * time.Second,
@@ -61,7 +61,7 @@ func run(logger *slog.Logger) error {
 	}
 	serveErr := make(chan error, 1)
 	go func() { serveErr <- server.Serve(listener) }()
-	logger.Info("listening", "addr", listener.Addr().String(), "user_service", cfg.UserService.Host, "allowed_origins", cfg.AllowedOrigins)
+	logger.Info("listening", "addr", listener.Addr().String(), "user_service", cfg.UserService.Host, "ledger_service", cfg.LedgerService.Host, "allowed_origins", cfg.AllowedOrigins)
 
 	select {
 	case err := <-serveErr:

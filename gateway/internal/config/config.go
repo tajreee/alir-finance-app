@@ -13,6 +13,7 @@ import (
 type Config struct {
 	HTTPAddr       string
 	UserService    *url.URL
+	LedgerService  *url.URL
 	RedisURL       string
 	AllowedOrigins []string // websites that may use the API from a browser
 }
@@ -24,9 +25,10 @@ func Load(getenv func(string) string) (Config, error) {
 		// Local by default. A container sets ":8000" to accept outside traffic.
 		addr = "127.0.0.1:8000"
 	}
-	userService, err := url.Parse(getenv("USER_SERVICE_URL"))
-	if err != nil || (userService.Scheme != "http" && userService.Scheme != "https") || userService.Host == "" {
-		return Config{}, errors.New("USER_SERVICE_URL must be an address such as http://127.0.0.1:8001")
+	userService, err1 := service(getenv, "USER_SERVICE_URL", "8001")
+	ledgerService, err2 := service(getenv, "LEDGER_SERVICE_URL", "8002")
+	if err := errors.Join(err1, err2); err != nil {
+		return Config{}, err
 	}
 	redisURL := getenv("REDIS_URL")
 	if redisURL == "" {
@@ -42,5 +44,13 @@ func Load(getenv func(string) string) (Config, error) {
 		}
 		origins = append(origins, origin)
 	}
-	return Config{addr, userService, redisURL, origins}, nil
+	return Config{addr, userService, ledgerService, redisURL, origins}, nil
+}
+
+func service(getenv func(string) string, name, port string) (*url.URL, error) {
+	u, err := url.Parse(getenv(name))
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return nil, fmt.Errorf("%s must be an address such as http://127.0.0.1:%s", name, port)
+	}
+	return u, nil
 }

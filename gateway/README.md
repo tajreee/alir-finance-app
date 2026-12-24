@@ -12,7 +12,7 @@ powershell -ExecutionPolicy Bypass -File dev.ps1 run     # start on Windows; Ctr
 powershell -ExecutionPolicy Bypass -File dev.ps1 test    # all tests; needs Redis
 ```
 
-Start `user-service` too, with its own `dev.ps1 docker`. Run both the same way: a gateway on Windows with `user-service` in Docker works, but the login limits then count all callers as one.
+Start `user-service` and `ledger-service` too, each with its own `dev.ps1 docker`. Run `user-service` the same way as the gateway: a gateway on Windows with `user-service` in Docker works, but the login limits then count all callers as one.
 
 ## Settings
 
@@ -21,6 +21,7 @@ Start `user-service` too, with its own `dev.ps1 docker`. Run both the same way: 
 | `USER_SERVICE_URL` | yes | Address of `user-service`, such as `http://user-service:8001` |
 | `REDIS_URL` | yes | Redis connection, for counting requests |
 | `CORS_ALLOWED_ORIGINS` | no | Websites that may use the API from a browser, separated by commas. Empty means none. |
+| `LEDGER_SERVICE_URL` | yes | Address of `ledger-service`, such as `http://ledger-service:8002` |
 | `HTTP_ADDR` | no | Listen address. Default `127.0.0.1:8000`, reachable only from this computer. |
 
 ## Layout

@@ -10,7 +10,8 @@ Without a gateway, a client must know the address of every service. With it, the
                     port 8000
 client ──────────> gateway ──────────> user-service (port 8001)
                       │
-                      ├── later ─────> ledger-service, budget-service, report-service
+                      ├────────────> ledger-service (port 8002)
+                      └── later ───> budget-service, report-service
 ```
 
 The gateway has no database and no business rules. It is like a receptionist: it knows which department handles a question, but does not answer it itself.
@@ -21,6 +22,7 @@ The gateway has no database and no business rules. It is like a receptionist: it
 |---|---|---|
 | `/api/v1/auth/...` | `user-service` | No, because logging in is how you get one |
 | `/api/v1/users/...` | `user-service` | Yes |
+| `/api/v1/accounts`, `/categories`, `/transactions` | `ledger-service` | Yes |
 | `/healthz` | The gateway itself | No |
 | Anything else | `404` | |
 
@@ -42,6 +44,7 @@ If the service does not answer properly:
 
 | Problem | Answer |
 |---|---|
+| The request is larger than 64 KiB | `413 Request Entity Too Large` |
 | The service is down: no connection within 3 seconds | `502 Bad Gateway` |
 | The service is running, but does not answer within 12 seconds | `504 Gateway Timeout` |
 

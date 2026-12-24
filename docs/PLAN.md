@@ -1,6 +1,6 @@
 # Finance App: Architecture and Build Plan
 
-Status: approved. Phase 0 is complete. Phase 1 (identity) was completed on 2026-12-23 and phase 2 (gateway) on 2026-12-24. Phase 3 (ledger) is in progress: the empty service runs.
+Status: approved. Phase 0 is complete. Phase 1 (identity) was completed on 2026-12-23 and phase 2 (gateway) on 2026-12-24. Phase 3 (ledger) was completed on 2026-12-24 too. Phase 4 (recurring transactions) is next.
 
 ## 1. Goals
 
@@ -109,8 +109,8 @@ You did tasks 1 and 2 yourself. From task 3 on, the code is written for you, tog
 |---|---|---|---|
 | 1 | Broker manager UI ([guide](solace/01-broker-setup.md)) | Create the message VPN, users, queues, and subscriptions. Send a test message with "Try Me!" | VPNs, topics compared with queues, ACLs |
 | 2 | `user-service` (Go, [guide](solace/02-publish-from-go.md)) | Connect, and publish `registered` with a persistent publisher | Connections, guaranteed delivery, publish acknowledgement |
-| 3 | `ledger-service` (Java) | Consume `q.ledger.user-events` and create categories | Consumer flows, client acknowledgement, redelivery |
-| 4 | `ledger-service` (Java) | Publish transaction, account, and category events | Publishing from Java, acknowledgement callbacks |
+| 3 | `ledger-service` (Java, [guide](solace/03-consume-in-java.md)) | Consume `q.ledger.user-events` and create categories | Consumer flows, client acknowledgement, redelivery |
+| 4 | `ledger-service` (Java, [guide](solace/04-publish-from-java.md)) | Publish transaction, account, and category events | Publishing from Java, acknowledgement callbacks |
 | 5 | `budget-service` (Go) | Consume `q.budget.ledger-events` | Persistent receivers, wildcard subscriptions |
 | 6 | `report-service` (Java) | Consume `q.report.ledger-events` | Fan-out: one event reaching two queues |
 | 7 | Broker and consumers | Force a failure, then inspect and recover the message from the dead message queue | Poison messages, operations |
@@ -177,4 +177,5 @@ Testing: unit tests for domain rules, integration tests against a real PostgreSQ
 - **Currency (2026-12-24):** rupiah only. Every user keeps one currency, and v1 has no second one for dollars.
 - **Java (2026-12-24):** Java 25, the newest version with long-term support. Java 27 is newer, but its updates end in March 2027.
 - **Spring Boot (2026-12-24):** 4.2, supported until December 2027.
+- **Database access from Java (2026-12-24):** JPA with Hibernate. The Go services stay on pgx.
 - **Solace from Java (2026-12-24):** JCSMP, the plain Java API, used directly. It is not known which API your job uses. The ideas (queues, acknowledgement, redelivery) are the same in all of them.

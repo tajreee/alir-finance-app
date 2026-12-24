@@ -24,6 +24,22 @@ Stop Solace and keep its data with `docker compose -f infra/docker-compose.yml -
 
 The PostgreSQL data is in an unnamed Docker volume, so do not remove that container with `docker rm -v`.
 
+## Start the services
+
+After the setup, build and start each service. The first time takes a few minutes:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File user-service\dev.ps1 docker
+powershell -ExecutionPolicy Bypass -File ledger-service\dev.ps1 docker
+powershell -ExecutionPolicy Bypass -File gateway\dev.ps1 docker
+```
+
+Clients use only the gateway, on http://localhost:8000. After a restart of the computer, this is enough:
+
+```powershell
+docker start postgres finance-redis finance-solace finance-user-service finance-ledger-service finance-gateway
+```
+
 ## Check the contracts
 
 ```powershell
@@ -38,6 +54,9 @@ foreach ($s in Get-ChildItem events\*.schema.json) {
 
 - [Set up the Solace broker](docs/solace/01-broker-setup.md)
 - [Publish to Solace from Go](docs/solace/02-publish-from-go.md)
+- [Read Solace events in Java](docs/solace/03-consume-in-java.md)
+- [Publish to Solace from Java](docs/solace/04-publish-from-java.md)
 - [How login, tokens, and Redis work](docs/guides/login-and-redis.md)
 - [How the gateway works](docs/guides/gateway.md)
 - [Spring Boot basics](docs/guides/spring-boot-basics.md)
+- [How the ledger works](docs/guides/ledger.md)

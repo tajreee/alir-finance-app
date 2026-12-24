@@ -61,6 +61,12 @@
             <artifactId>postgresql</artifactId>
             <scope>runtime</scope>
         </dependency>
+        <!-- Solace: the plain Java API, called JCSMP -->
+        <dependency>
+            <groupId>com.solacesystems</groupId>
+            <artifactId>sol-jcsmp</artifactId>
+            <version>10.31.0</version>
+        </dependency>
 
         <dependency>
             <groupId>org.springframework.boot</groupId>

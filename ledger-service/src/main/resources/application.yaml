@@ -54,3 +54,9 @@ logging:
 ledger:
   # Public keys of user-service, for checking access tokens
   jwks-url: ${USER_SERVICE_JWKS_URL}
+  # Without a host the service runs without Solace, and events stay in the outbox.
+  solace:
+    host: ${SOLACE_HOST:}
+    vpn: ${SOLACE_VPN:}
+    username: ${SOLACE_USERNAME:}
+    password: ${SOLACE_PASSWORD:}

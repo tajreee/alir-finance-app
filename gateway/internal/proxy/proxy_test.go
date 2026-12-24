@@ -16,7 +16,7 @@ import (
 var quiet = slog.New(slog.DiscardHandler)
 
 func testDependencies(service *url.URL) Dependencies {
-	return Dependencies{UserService: service, Tokens: fakeTokens{}, Limiter: &fakeLimiter{}, Logger: quiet}
+	return Dependencies{UserService: service, LedgerService: service, Tokens: fakeTokens{}, Limiter: &fakeLimiter{}, Logger: quiet}
 }
 
 // newService starts a fake service and returns its address.
@@ -84,7 +84,7 @@ func TestCallerCannotFakeItsAddress(t *testing.T) {
 func TestUnlistedAddressesAreNotForwarded(t *testing.T) {
 	service := newService(t, func(_ http.ResponseWriter, r *http.Request) { t.Errorf("forwarded %s", r.URL) })
 	handler := NewHandler(testDependencies(service))
-	for _, path := range []string{"/", "/.well-known/jwks.json", "/api/v1/accounts", "/api/v2/users/me",
+	for _, path := range []string{"/", "/.well-known/jwks.json", "/api/v1/budgets", "/api/v1/accountsx", "/api/v2/users/me",
 		"/api/v1/auth/%2e%2e/%2e%2e/%2e%2e/.well-known/jwks.json", "/api/v1/auth/..;/healthz", "/api/v1/users/%2e%2e%2f%2e%2e"} {
 		request := httptest.NewRequest(http.MethodGet, path, nil)
 		request.Header.Set("Authorization", "Bearer good")
@@ -96,6 +96,52 @@ func TestUnlistedAddressesAreNotForwarded(t *testing.T) {
 	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/healthz", nil))
 	if response.Code != http.StatusOK {
 		t.Errorf("health status = %d", response.Code)
+	}
+}
+
+func TestEachAddressGoesToItsService(t *testing.T) {
+	var got string
+	service := func(name string) *url.URL {
+		return newService(t, func(_ http.ResponseWriter, r *http.Request) { got = name + " " + r.URL.Path })
+	}
+	d := testDependencies(service("user"))
+	d.LedgerService = service("ledger")
+	for path, want := range map[string]string{
+		"/api/v1/auth/login": "user", "/api/v1/users/me": "user", "/api/v1/accounts": "ledger", "/api/v1/accounts/1": "ledger",
+		"/api/v1/categories": "ledger", "/api/v1/categories/1": "ledger", "/api/v1/transactions": "ledger", "/api/v1/transactions/1": "ledger",
+	} {
+		request := httptest.NewRequest(http.MethodGet, path, nil)
+		request.Header.Set("Authorization", "Bearer good")
+		NewHandler(d).ServeHTTP(httptest.NewRecorder(), request)
+		if got != want+" "+path {
+			t.Errorf("%s went to %q, want %s", path, got, want)
+		}
+		if want == "ledger" {
+			response := httptest.NewRecorder()
+			NewHandler(d).ServeHTTP(response, httptest.NewRequest(http.MethodGet, path, nil))
+			expectProblem(t, response, http.StatusUnauthorized)
+		}
+	}
+}
+
+func TestLargeRequestsAreRefused(t *testing.T) {
+	service := newService(t, func(w http.ResponseWriter, r *http.Request) {
+		if _, err := io.ReadAll(r.Body); err != nil {
+			w.WriteHeader(http.StatusBadRequest)
+		}
+	})
+	for size, want := range map[int]int{maxBody: http.StatusOK, maxBody + 1: http.StatusRequestEntityTooLarge} {
+		for _, known := range []bool{true, false} { // with and without a Content-Length
+			request := httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", strings.NewReader(strings.Repeat("x", size)))
+			if !known {
+				request.ContentLength = -1
+			}
+			response := httptest.NewRecorder()
+			NewHandler(testDependencies(service)).ServeHTTP(response, request)
+			if response.Code != want {
+				t.Errorf("%d bytes, length known %v: status = %d, want %d", size, known, response.Code, want)
+			}
+		}
 	}
 }
 

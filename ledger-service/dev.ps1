@@ -34,6 +34,17 @@ try {
         DATABASE_PASSWORD = $settings['LEDGER_DB_PASSWORD']
         USER_SERVICE_JWKS_URL = 'http://127.0.0.1:8001/.well-known/jwks.json'
     }
+    if ($Command -eq 'run') {
+        $new['SOLACE_HOST'] = 'tcp://localhost:55554'
+        $new['SOLACE_VPN'] = $settings['SOLACE_VPN']
+        $new['SOLACE_USERNAME'] = 'ledger-service'
+        $new['SOLACE_PASSWORD'] = $settings['SOLACE_LEDGER_SERVICE_PASSWORD']
+    } else {
+        # The Solace tests create a temporary message VPN, which needs the administrator.
+        $new['SOLACE_HOST'] = 'tcp://localhost:55554'
+        $new['SOLACE_SEMP_URL'] = 'http://127.0.0.1:8081'
+        $new['SOLACE_ADMIN_PASSWORD'] = $settings['SOLACE_ADMIN_PASSWORD']
+    }
     # A terminal that was open while Java was installed does not know it yet.
     if (-not $env:JAVA_HOME) {
         $new['JAVA_HOME'] = [Environment]::GetEnvironmentVariable('JAVA_HOME', 'Machine')

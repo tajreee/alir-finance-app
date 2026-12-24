@@ -18,9 +18,14 @@ import (
 // the services' own limit of 10 seconds, so that their error arrives first.
 const Timeout = 12 * time.Second
 
+// maxBody is far more than any request needs, but stops someone from filling
+// the memory of a service.
+const maxBody = 64 << 10 // 64 KiB
+
 // Dependencies is everything the handlers need.
 type Dependencies struct {
 	UserService    *url.URL
+	LedgerService  *url.URL
 	Tokens         TokenVerifier
 	Limiter        Limiter
 	AllowedOrigins []string // websites that may use the API from a browser
@@ -32,10 +37,15 @@ type Dependencies struct {
 // has it. The health check and public keys of a service are left out like that.
 func NewHandler(d Dependencies) http.Handler {
 	users := forward("user-service", d.UserService, Timeout, d.Logger)
+	ledger := signedIn(d.Tokens, d.Logger, forward("ledger-service", d.LedgerService, Timeout, d.Logger))
 
 	api := http.NewServeMux()
 	api.Handle("/api/v1/auth/", users) // open: logging in is how you get a token
 	api.Handle("/api/v1/users/", signedIn(d.Tokens, d.Logger, users))
+	for _, path := range []string{"/api/v1/accounts", "/api/v1/categories", "/api/v1/transactions"} {
+		api.Handle(path, ledger)     // the list, such as /api/v1/accounts
+		api.Handle(path+"/", ledger) // one of them, such as /api/v1/accounts/{id}
+	}
 	api.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) { writeNotFound(w) })
 
 	mux := http.NewServeMux()
@@ -75,6 +85,11 @@ func forward(name string, target *url.URL, timeout time.Duration, logger *slog.L
 			if errors.Is(err, context.Canceled) {
 				return // the caller has gone, so nobody reads an answer
 			}
+			var tooLarge *http.MaxBytesError
+			if errors.As(err, &tooLarge) {
+				writeProblem(w, http.StatusRequestEntityTooLarge, "The request is too large.")
+				return
+			}
 			// The details go to the log only: they contain internal addresses.
 			logger.Error("service did not answer", "service", name, "method", r.Method, "path", r.URL.Path, "error", err)
 			if tookTooLong(err) {
@@ -94,6 +109,7 @@ func forward(name string, target *url.URL, timeout time.Duration, logger *slog.L
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), timeout)
 		defer cancel()
+		r.Body = http.MaxBytesReader(w, r.Body, maxBody)
 		proxy.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
