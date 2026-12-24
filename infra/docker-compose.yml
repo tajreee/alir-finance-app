@@ -79,6 +79,8 @@ services:
     environment:
       HTTP_ADDR: ":8000"
       USER_SERVICE_URL: http://user-service:8001
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
     ports:
       - "127.0.0.1:8000:8000"
     networks: [finance]

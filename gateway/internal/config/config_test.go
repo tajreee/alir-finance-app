@@ -1,27 +1,49 @@
 package config
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
-func load(addr, userService string) (Config, error) {
+func load(changes map[string]string) (Config, error) {
 	return Load(func(name string) string {
-		return map[string]string{"HTTP_ADDR": addr, "USER_SERVICE_URL": userService}[name]
+		if value, ok := changes[name]; ok {
+			return value
+		}
+		return map[string]string{"USER_SERVICE_URL": "http://user-service:8001", "REDIS_URL": "redis://cache"}[name]
 	})
 }
 
-func TestLoad(t *testing.T) {
-	cfg, err := load("", "http://user-service:8001")
+func TestLoadDefaults(t *testing.T) {
+	cfg, err := load(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.HTTPAddr != "127.0.0.1:8000" || cfg.UserService.Host != "user-service:8001" {
+	if cfg.HTTPAddr != "127.0.0.1:8000" || cfg.UserService.Host != "user-service:8001" || cfg.RedisURL != "redis://cache" || cfg.AllowedOrigins != nil {
 		t.Errorf("config = %+v", cfg)
 	}
-	if cfg, err := load(":9000", "http://user-service:8001"); err != nil || cfg.HTTPAddr != ":9000" {
-		t.Errorf("config = %+v, error = %v", cfg, err)
+}
+
+func TestLoadReadsSettings(t *testing.T) {
+	cfg, err := load(map[string]string{"HTTP_ADDR": ":9000", "CORS_ALLOWED_ORIGINS": "http://localhost:5173, https://app.example"})
+	if err != nil {
+		t.Fatal(err)
 	}
-	for _, bad := range []string{"", "user-service:8001", "ftp://user-service", "http://"} {
-		if _, err := load("", bad); err == nil {
-			t.Errorf("USER_SERVICE_URL %q was accepted", bad)
+	if cfg.HTTPAddr != ":9000" || !slices.Equal(cfg.AllowedOrigins, []string{"http://localhost:5173", "https://app.example"}) {
+		t.Errorf("config = %+v", cfg)
+	}
+}
+
+func TestLoadRefusesMistakes(t *testing.T) {
+	for name, values := range map[string][]string{
+		"USER_SERVICE_URL":     {"", "user-service:8001", "ftp://user-service", "http://"},
+		"REDIS_URL":            {""},
+		"CORS_ALLOWED_ORIGINS": {"*", "localhost:5173", "https://app.example/", "https://app.example/path", "https://App.example", "null"},
+	} {
+		for _, value := range values {
+			if _, err := load(map[string]string{name: value}); err == nil {
+				t.Errorf("%s %q was accepted", name, value)
+			}
 		}
 	}
 }

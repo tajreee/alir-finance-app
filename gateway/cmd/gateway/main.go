@@ -15,6 +15,7 @@ import (
 
 	"finance/gateway/internal/config"
 	"finance/gateway/internal/proxy"
+	"finance/gateway/internal/ratelimit"
 	"finance/gateway/internal/token"
 )
 
@@ -35,6 +36,11 @@ func run(logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	limiter, err := ratelimit.New(cfg.RedisURL)
+	if err != nil {
+		return err
+	}
+	defer limiter.Close()
 	listener, err := net.Listen("tcp", cfg.HTTPAddr)
 	if err != nil {
 		return fmt.Errorf("listen: %w", err)
@@ -43,7 +49,10 @@ func run(logger *slog.Logger) error {
 	go keys.Run(ctx)
 
 	server := &http.Server{
-		Handler:           proxy.NewHandler(cfg.UserService, keys, logger),
+		Handler: proxy.NewHandler(proxy.Dependencies{
+			UserService: cfg.UserService, Tokens: keys, Limiter: limiter,
+			AllowedOrigins: cfg.AllowedOrigins, Logger: logger,
+		}),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		// Longer than the wait for a service, so its error can still be sent.
@@ -52,7 +61,7 @@ func run(logger *slog.Logger) error {
 	}
 	serveErr := make(chan error, 1)
 	go func() { serveErr <- server.Serve(listener) }()
-	logger.Info("listening", "addr", listener.Addr().String(), "user_service", cfg.UserService.Host)
+	logger.Info("listening", "addr", listener.Addr().String(), "user_service", cfg.UserService.Host, "allowed_origins", cfg.AllowedOrigins)
 
 	select {
 	case err := <-serveErr:

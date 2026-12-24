@@ -1,6 +1,6 @@
 # Gateway
 
-The single entry point for clients. Written in Go, owns no data, and listens on port 8000. It checks access tokens and passes each request on to the service that is responsible for it. [How it works](../docs/guides/gateway.md)
+The single entry point for clients. Written in Go, owns no data, and listens on port 8000. It limits requests, checks access tokens, and passes each request on to the service that is responsible for it. [How it works](../docs/guides/gateway.md)
 
 ## Commands
 
@@ -9,7 +9,7 @@ From this directory:
 ```powershell
 powershell -ExecutionPolicy Bypass -File dev.ps1 docker  # build and start in Docker
 powershell -ExecutionPolicy Bypass -File dev.ps1 run     # start on Windows; Ctrl+C stops it
-powershell -ExecutionPolicy Bypass -File dev.ps1 test    # all tests
+powershell -ExecutionPolicy Bypass -File dev.ps1 test    # all tests; needs Redis
 ```
 
 Start `user-service` too, with its own `dev.ps1 docker`. Run both the same way: a gateway on Windows with `user-service` in Docker works, but the login limits then count all callers as one.
@@ -19,6 +19,8 @@ Start `user-service` too, with its own `dev.ps1 docker`. Run both the same way: 
 | Variable | Required | Meaning |
 |---|---|---|
 | `USER_SERVICE_URL` | yes | Address of `user-service`, such as `http://user-service:8001` |
+| `REDIS_URL` | yes | Redis connection, for counting requests |
+| `CORS_ALLOWED_ORIGINS` | no | Websites that may use the API from a browser, separated by commas. Empty means none. |
 | `HTTP_ADDR` | no | Listen address. Default `127.0.0.1:8000`, reachable only from this computer. |
 
 ## Layout
@@ -28,4 +30,5 @@ Start `user-service` too, with its own `dev.ps1 docker`. Run both the same way: 
 | `cmd/gateway` | Starts and stops everything |
 | `internal/config` | Reads settings |
 | `internal/proxy` | Which address goes to which service, which ones need a token, and how requests are passed on |
+| `internal/ratelimit` | Counts requests in Redis |
 | `internal/token` | Checks access tokens with the public keys of `user-service` |

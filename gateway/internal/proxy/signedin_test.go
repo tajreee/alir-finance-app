@@ -45,7 +45,9 @@ func TestProtectedRoutesNeedAccessToken(t *testing.T) {
 			request := httptest.NewRequest(http.MethodGet, "/api/v1/users/me", nil)
 			request.Header.Set("Authorization", tt.authorization)
 			response := httptest.NewRecorder()
-			NewHandler(service, fakeTokens{}, slog.New(slog.NewJSONHandler(&logs, nil))).ServeHTTP(response, request)
+			d := testDependencies(service)
+			d.Logger = slog.New(slog.NewJSONHandler(&logs, nil))
+			NewHandler(d).ServeHTTP(response, request)
 			expectProblem(t, response, tt.status)
 			if got := response.Header().Get("WWW-Authenticate"); got != tt.challenge {
 				t.Errorf("WWW-Authenticate = %q, want %q", got, tt.challenge)
@@ -63,7 +65,7 @@ func TestLoginNeedsNoAccessToken(t *testing.T) {
 	for _, path := range []string{"register", "login", "refresh", "logout"} {
 		request := httptest.NewRequest(http.MethodPost, "/api/v1/auth/"+path, nil)
 		request.Header.Set("Authorization", "Bearer expired") // must not get in the way of a refresh
-		NewHandler(service, fakeTokens{}, quiet).ServeHTTP(httptest.NewRecorder(), request)
+		NewHandler(testDependencies(service)).ServeHTTP(httptest.NewRecorder(), request)
 	}
 	if reached != 4 {
 		t.Errorf("%d of 4 requests reached the service", reached)

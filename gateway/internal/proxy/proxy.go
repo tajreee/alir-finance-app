@@ -18,20 +18,32 @@ import (
 // the services' own limit of 10 seconds, so that their error arrives first.
 const Timeout = 12 * time.Second
 
+// Dependencies is everything the handlers need.
+type Dependencies struct {
+	UserService    *url.URL
+	Tokens         TokenVerifier
+	Limiter        Limiter
+	AllowedOrigins []string // websites that may use the API from a browser
+	Logger         *slog.Logger
+}
+
 // NewHandler returns the handler for every route of the gateway. An address
 // that is not listed here is not reachable from outside, even if a service
 // has it. The health check and public keys of a service are left out like that.
-func NewHandler(userService *url.URL, tokens TokenVerifier, logger *slog.Logger) http.Handler {
-	users := forward("user-service", userService, Timeout, logger)
+func NewHandler(d Dependencies) http.Handler {
+	users := forward("user-service", d.UserService, Timeout, d.Logger)
+
+	api := http.NewServeMux()
+	api.Handle("/api/v1/auth/", users) // open: logging in is how you get a token
+	api.Handle("/api/v1/users/", signedIn(d.Tokens, d.Logger, users))
+	api.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) { writeNotFound(w) })
 
 	mux := http.NewServeMux()
-	mux.Handle("/api/v1/auth/", users) // open: logging in is how you get a token
-	mux.Handle("/api/v1/users/", signedIn(tokens, logger, users))
 	// Only says that the gateway itself works, not the services behind it.
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
-	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
-		writeNotFound(w)
-	})
+	// The cheapest check comes first. CORS is on the outside, so that a
+	// website can also read the errors of the checks after it.
+	mux.Handle("/", cors(d.AllowedOrigins, limited(d.Limiter, d.Logger, api)))
 	return mux
 }
 

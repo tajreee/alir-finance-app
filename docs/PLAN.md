@@ -1,6 +1,6 @@
 # Finance App: Architecture and Build Plan
 
-Status: approved. Phase 0 is complete. Phase 1 (identity) was completed on 2026-12-23. Phase 2 (gateway) is in progress: routing and the token check are done, limits and CORS follow.
+Status: approved. Phase 0 is complete. Phase 1 (identity) was completed on 2026-12-23 and phase 2 (gateway) on 2026-12-24. Phase 3 (ledger) is next.
 
 ## 1. Goals
 
@@ -91,7 +91,8 @@ Each queue has a maximum redelivery count and a dead message queue.
 
 - Passwords are hashed with Argon2id.
 - Access tokens are short-lived RS256 JWTs. Refresh tokens rotate and are stored hashed. Using one twice ends the session.
-- Login, registration, and token refresh are rate limited, with counters in Redis.
+- The gateway limits requests per IP address. Login, registration, and token refresh have stricter limits in `user-service`. The counters are in Redis.
+- Only listed websites may use the API from a browser (CORS). The list is empty until there is a frontend.
 - Only `user-service` holds the signing key. The others verify using its public keys (JWKS).
 - **Every service verifies the token itself** and does not trust the gateway blindly.
 - User identity comes only from the token, never from a request body or query. Every query filters by user ID.

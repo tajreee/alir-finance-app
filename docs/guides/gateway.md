@@ -1,6 +1,6 @@
 # How the gateway works
 
-This explains steps 1 and 2 of phase 2: passing requests on to the right service, and checking access tokens. General limits and CORS come in the next step.
+This explains phase 2: passing requests on to the right service, checking access tokens, limiting requests, and CORS.
 
 ## The idea
 
@@ -28,11 +28,15 @@ The gateway has no database and no business rules. It is like a receptionist: it
 
 ## What happens to a request
 
-1. **Find the service** from the start of the address.
-2. **Check the access token,** if this address needs one.
-3. **Write down who is calling** in the `X-Forwarded-For` header.
-4. **Send it on** without changing the body, the token, or the cookie.
-5. **Send the answer back,** also unchanged.
+1. **Check the website,** if the request comes from a browser page (CORS).
+2. **Count it.** Too many requests from one IP address get `429`.
+3. **Find the service** from the start of the address.
+4. **Check the access token,** if this address needs one.
+5. **Write down who is calling** in the `X-Forwarded-For` header.
+6. **Send it on** without changing the body, the token, or the cookie.
+7. **Send the answer back.** Only the CORS headers are added.
+
+The cheapest checks come first, so a bad request costs as little as possible.
 
 If the service does not answer properly:
 
@@ -100,6 +104,55 @@ token ──> find the public key by its ID ──> check signature, expiry, iss
 
 **What the gateway cannot know:** whether you are *allowed* to see something. It only knows that the token is real. Whose data it is, is decided by the service that owns the data.
 
+## Limiting requests
+
+One IP address may send **300 requests per minute**. After that the answer is `429 Too Many Requests`, and the `Retry-After` header says how many seconds to wait. A person never reaches that, but a program that floods the services does.
+
+The counting works like the login limit, with the same three Redis commands. The [login guide](login-and-redis.md) explains them. There are now two kinds of limits:
+
+| Limit | Where | Protects against |
+|---|---|---|
+| 300 requests per minute per IP address | Gateway | Flooding all services |
+| 10 logins per 15 minutes per account and IP address, and a few more | `user-service` | Guessing passwords |
+
+**Why not only one?** The gateway does not know what a login is, so it cannot count per account. That rule belongs to the service that owns the accounts.
+
+**One Redis, two services:** the keys start with `gateway:` or `user-service:`, so each service only uses its own.
+
+**If Redis is down,** requests still work without this limit, and a warning is logged.
+
+## CORS: which websites may use the API
+
+Suppose you are logged in, and you open another website in the same browser. Its page could secretly send requests to your finance API. Two things stand in the way: the browser hides answers from pages of other addresses, and our refresh cookie is not sent from other websites.
+
+But our own frontend will also have another address, for example `http://localhost:5173`, while the API is on `http://localhost:8000`. **CORS** is how the API tells the browser: "this website is allowed".
+
+```
+page on http://localhost:5173 wants to call the API with an access token
+
+browser ── OPTIONS, "Origin: http://localhost:5173", may I? ──> gateway      (the "preflight")
+        <── "Access-Control-Allow-Origin: http://localhost:5173" ──
+browser ── the real request ──────────────────────────────────> gateway ──> service
+```
+
+The browser asks this question by itself. You never write it in the frontend.
+
+| Request | What the gateway does |
+|---|---|
+| From a website on the list | Allows it and says so in the headers |
+| From any other website | `403`, and no service is asked |
+| Not from a browser, such as `curl` | Continues normally, because there is no `Origin` header |
+
+**CORS is not a login.** `curl` can leave out or invent the `Origin` header. It protects people who use a browser. The access token is still what protects the data.
+
+**The list is empty now,** because there is no frontend yet. To add one, put this in `infra/.env` and run `dev.ps1 docker` in `gateway` again:
+
+```
+CORS_ALLOWED_ORIGINS=http://localhost:5173
+```
+
+The address must match exactly, without a `/` at the end. The gateway refuses to start with a wrong one, and `*` ("everyone") is not accepted.
+
 ## Where the code is
 
 Read it in this order:
@@ -107,13 +160,16 @@ Read it in this order:
 | File in `gateway/` | Job |
 |---|---|
 | `internal/proxy/proxy.go` | `NewHandler` is the list of addresses, `forward` passes requests on |
+| `internal/proxy/cors.go` | Decides which websites may call the API |
+| `internal/proxy/limit.go` | Refuses too many requests |
+| `internal/ratelimit/ratelimit.go` | Counts in Redis |
 | `internal/proxy/signedin.go` | Lets only requests with a valid token through |
 | `internal/token/verify.go` | The rules for a valid token |
 | `internal/token/keys.go` | Fetches the public keys and keeps them in memory |
 | `internal/config/config.go` | Reads the settings |
 | `cmd/gateway/main.go` | Starts and stops the server |
 
-Passing requests on is done by `httputil.ReverseProxy`, which is part of Go. The signature check is done by `golang-jwt`, the same library `user-service` uses.
+Passing requests on is done by `httputil.ReverseProxy`, which is part of Go. The signature check is done by `golang-jwt`, the same library `user-service` uses. `go-redis` talks to Redis.
 
 ## Try it
 
@@ -144,3 +200,17 @@ Delete the cookie file at the end with `del cookies.txt`.
 1. Run `docker stop finance-user-service` and ask for your profile. Which status do you get? What does the gateway log say that the answer does not?
 2. While it is still stopped, change one letter in the middle of the token and ask again. The status is different. How can the gateway know that the token is wrong without `user-service`? Then run `docker start finance-user-service`.
 3. Open http://localhost:8000/.well-known/jwks.json and then http://localhost:8001/.well-known/jwks.json. Why does only one work?
+4. Pretend to be another website:
+
+   ```bat
+   curl -i -H "Origin: https://evil.example" http://localhost:8000/api/v1/users/me
+   ```
+
+   Then leave out the `-H` part. Why does the status change?
+5. Send 310 requests and watch the status change from `404` to `429`:
+
+   ```bat
+   for /L %i in (1,1,310) do @curl -s -o NUL -w "%{http_code} " http://localhost:8000/hello
+   ```
+
+   Wait a minute, and it works again.

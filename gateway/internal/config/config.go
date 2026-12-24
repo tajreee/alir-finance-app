@@ -3,13 +3,18 @@ package config
 
 import (
 	"errors"
+	"fmt"
 	"net/url"
+	"strings"
 )
 
-// Config holds everything the gateway needs to start.
+// Config holds everything the gateway needs to start. It contains a password:
+// never log it.
 type Config struct {
-	HTTPAddr    string
-	UserService *url.URL
+	HTTPAddr       string
+	UserService    *url.URL
+	RedisURL       string
+	AllowedOrigins []string // websites that may use the API from a browser
 }
 
 // Load reads settings through getenv, which is os.Getenv outside of tests.
@@ -23,5 +28,19 @@ func Load(getenv func(string) string) (Config, error) {
 	if err != nil || (userService.Scheme != "http" && userService.Scheme != "https") || userService.Host == "" {
 		return Config{}, errors.New("USER_SERVICE_URL must be an address such as http://127.0.0.1:8001")
 	}
-	return Config{addr, userService}, nil
+	redisURL := getenv("REDIS_URL")
+	if redisURL == "" {
+		return Config{}, errors.New("REDIS_URL is required")
+	}
+	var origins []string
+	for origin := range strings.FieldsFuncSeq(getenv("CORS_ALLOWED_ORIGINS"), func(c rune) bool { return c == ',' || c == ' ' }) {
+		// A browser sends exactly scheme://host:port. Anything else would never
+		// match, so report the mistake now. This also refuses "*".
+		u, err := url.Parse(origin)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || origin != u.Scheme+"://"+strings.ToLower(u.Host) {
+			return Config{}, fmt.Errorf("CORS_ALLOWED_ORIGINS: %q must look like http://localhost:5173, without a path", origin)
+		}
+		origins = append(origins, origin)
+	}
+	return Config{addr, userService, redisURL, origins}, nil
 }
