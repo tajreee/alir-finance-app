@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Ledger service
-  version: 1.0.0
+  version: 1.1.0
   description: >
     Accounts, categories, transactions and recurring rules. Amounts are whole numbers in minor
     units: 1 rupiah is 100 sen, so Rp 50.000 is 5000000. Every request concerns
@@ -69,7 +69,7 @@ paths:
     patch:
       tags: [accounts]
       operationId: updateAccount
-      summary: Rename or archive an account
+      summary: Rename or archive an account, or mark it as savings
       description: >
         Accounts cannot be deleted, because their transactions would lose their
         meaning. An archived account cannot be used for new transactions.
@@ -77,7 +77,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/UpdateNamed' }
+            schema: { $ref: '#/components/schemas/UpdateAccount' }
       responses:
         '200':
           description: The changed account
@@ -125,12 +125,12 @@ paths:
     patch:
       tags: [categories]
       operationId: updateCategory
-      summary: Rename or archive a category
+      summary: Rename or archive a category, or change its icon
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/UpdateNamed' }
+            schema: { $ref: '#/components/schemas/UpdateCategory' }
       responses:
         '200':
           description: The changed category
@@ -389,6 +389,10 @@ components:
     CategoryKind:
       type: string
       enum: [INCOME, EXPENSE]
+    CategoryIcon:
+      description: What the category is about. Each client chooses its own drawing for it. LABEL is the general one.
+      type: string
+      enum: [LABEL, FOOD, GROCERIES, COFFEE, HOME, BILLS, PHONE, REPAIRS, TRANSPORT, CAR, TRAVEL, SHOPPING, CLOTHES, ENTERTAINMENT, GAMES, SPORT, HEALTH, FAMILY, BABY, PETS, EDUCATION, GIFT, DONATION, WORK, FREELANCE, INVESTMENT, MONEY]
     CreateAccount:
       type: object
       additionalProperties: false
@@ -403,7 +407,8 @@ components:
           minimum: -100000000000000
           maximum: 100000000000000
           default: 0
-    UpdateNamed:
+        savings: { type: [boolean, 'null'], default: false, description: Not possible for a credit card or loan }
+    UpdateAccount:
       description: Send at least one. A missing or null field stays as it is.
       type: object
       additionalProperties: false
@@ -411,9 +416,10 @@ components:
       properties:
         name: { type: [string, 'null'], minLength: 1, maxLength: 100 }
         archived: { type: [boolean, 'null'] }
+        savings: { type: [boolean, 'null'], description: Not possible for a credit card or loan }
     Account:
       type: object
-      required: [id, name, type, currency, openingBalance, balance, archived, createdAt]
+      required: [id, name, type, currency, openingBalance, balance, archived, savings, createdAt]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
@@ -422,6 +428,7 @@ components:
         openingBalance: { type: integer, format: int64 }
         balance: { type: integer, format: int64, description: Calculated from the opening balance and all transactions }
         archived: { type: boolean }
+        savings: { type: boolean, description: 'Money that is set aside: it is not money to spend' }
         createdAt: { type: string, format: date-time }
     CreateCategory:
       type: object
@@ -430,13 +437,24 @@ components:
       properties:
         name: { type: string, minLength: 1, maxLength: 100, description: Unique per kind }
         kind: { $ref: '#/components/schemas/CategoryKind' }
+        icon: { oneOf: [{ $ref: '#/components/schemas/CategoryIcon' }, { type: 'null' }], description: LABEL if it is missing }
+    UpdateCategory:
+      description: Send at least one. A missing or null field stays as it is.
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name: { type: [string, 'null'], minLength: 1, maxLength: 100 }
+        icon: { oneOf: [{ $ref: '#/components/schemas/CategoryIcon' }, { type: 'null' }] }
+        archived: { type: [boolean, 'null'] }
     Category:
       type: object
-      required: [id, name, kind, archived]
+      required: [id, name, kind, icon, archived]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
         kind: { $ref: '#/components/schemas/CategoryKind' }
+        icon: { $ref: '#/components/schemas/CategoryIcon' }
         archived: { type: boolean }
     TransactionDetails:
       type: object

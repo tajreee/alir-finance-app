@@ -21,14 +21,14 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/categories")
 class CategoryController {
 
-    record CreateRequest(@NotNull @Name String name, @NotNull CategoryKind kind) {}
+    record CreateRequest(@NotNull @Name String name, @NotNull CategoryKind kind, CategoryIcon icon) {}
 
-    record UpdateRequest(@Name String name, Boolean archived) {}
+    record UpdateRequest(@Name String name, CategoryIcon icon, Boolean archived) {}
 
-    record Response(UUID id, String name, CategoryKind kind, boolean archived) {
+    record Response(UUID id, String name, CategoryKind kind, CategoryIcon icon, boolean archived) {
 
         static Response of(Category c) {
-            return new Response(c.getId(), c.getName(), c.getKind(), c.isArchived());
+            return new Response(c.getId(), c.getName(), c.getKind(), c.getIcon(), c.isArchived());
         }
     }
 
@@ -46,14 +46,15 @@ class CategoryController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     Response create(@CurrentUser UUID userId, @Valid @RequestBody CreateRequest body) {
-        return Response.of(categories.create(userId, body.name(), body.kind()));
+        CategoryIcon icon = body.icon() == null ? CategoryIcon.LABEL : body.icon();
+        return Response.of(categories.create(userId, body.name(), body.kind(), icon));
     }
 
     @PatchMapping("/{id}")
     Response update(@CurrentUser UUID userId, @PathVariable UUID id, @Valid @RequestBody UpdateRequest body) {
-        if (body.name() == null && body.archived() == null) {
-            throw new InvalidFieldException("name", "send at least one of name and archived");
+        if (body.name() == null && body.icon() == null && body.archived() == null) {
+            throw new InvalidFieldException("name", "send at least one of name, icon and archived");
         }
-        return Response.of(categories.update(userId, id, body.name(), body.archived()));
+        return Response.of(categories.update(userId, id, body.name(), body.icon(), body.archived()));
     }
 }

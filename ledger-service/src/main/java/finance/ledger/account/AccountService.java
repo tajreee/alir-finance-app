@@ -2,6 +2,7 @@ package finance.ledger.account;
 
 import finance.ledger.outbox.Outbox;
 import finance.ledger.user.LedgerUserRepository;
+import finance.ledger.web.InvalidFieldException;
 import finance.ledger.web.NotFoundException;
 import java.util.List;
 import java.util.UUID;
@@ -37,15 +38,18 @@ public class AccountService {
         return accounts.findWithBalance(id, userId).orElseThrow(AccountService::notFound);
     }
 
-    public AccountWithBalance create(UUID userId, String name, AccountType type, long openingBalance) {
+    public AccountWithBalance create(UUID userId, String name, AccountType type, long openingBalance,
+            boolean savings) {
+        checkSavings(type, savings);
         String currency = users.require(userId).getCurrency();
-        Account account = accounts.saveAndFlush(new Account(userId, name.strip(), type, currency, openingBalance));
+        Account account = accounts.saveAndFlush(
+                new Account(userId, name.strip(), type, currency, openingBalance, savings));
         announce(account);
         return new AccountWithBalance(account, openingBalance);
     }
 
     /** Changes only what is not null. */
-    public AccountWithBalance update(UUID userId, UUID id, String name, Boolean archived) {
+    public AccountWithBalance update(UUID userId, UUID id, String name, Boolean archived, Boolean savings) {
         Account account = accounts.findByIdAndUserId(id, userId).orElseThrow(AccountService::notFound);
         int before = account.getVersion();
         if (name != null) {
@@ -54,6 +58,10 @@ public class AccountService {
         if (archived != null) {
             account.setArchived(archived);
         }
+        if (savings != null) {
+            checkSavings(account.getType(), savings);
+            account.setSavings(savings);
+        }
         accounts.flush(); // writes the change now, which sets the new version
         if (account.getVersion() != before) {
             announce(account);
@@ -61,6 +69,13 @@ public class AccountService {
         return get(userId, id);
     }
 
+    private static void checkSavings(AccountType type, boolean savings) {
+        if (savings && type.isDebt()) {
+            throw new InvalidFieldException("savings", "is not possible for money that you owe");
+        }
+    }
+
+    /** Without savings: no other service needs it. */
     private void announce(Account a) {
         outbox.add("ledger.account.changed.v1", new AccountChanged(a.getId(), a.getUserId(), a.getVersion(),
                 a.getName(), a.getType(), a.getCurrency(), a.getOpeningBalance(), a.isArchived()));

@@ -78,14 +78,28 @@ describe('overview', () => {
   })
 
   it('leaves out the accounts that the user does not want to count', async () => {
-    const { page, text } = await open('/', { 'GET /accounts': { body: [...ACCOUNTS, { ...ACCOUNTS[0], id: 'savings', name: 'Savings', balance: 500_000_000 }] } })
+    const savings = { ...ACCOUNTS[0], id: 'savings', name: 'Savings', balance: 500_000_000 }
+    const { page, text, sent } = await open('/', {
+      'GET /accounts': { body: [...ACCOUNTS, savings] },
+      'PATCH /accounts/savings': [{ body: { ...savings, savings: true } }, { status: 503, body: {} }, { body: savings }],
+    })
+    const tick = async (on: boolean) => {
+      await page.findAll('.choice input')[1]!.setValue(on)
+      await flushPromises()
+    }
     expect(text('.available')).toBe('Rp 5.100.000')
     expect(page.findAll('.choice').map((c) => plain(c.text()))).toEqual(['BCARp 100.000', 'SavingsRp 5.000.000']) // no card, nothing archived
-    await page.findAll('.choice input')[1]!.setValue(false)
+    await tick(false)
     expect(text('.available')).toBe('Rp 100.000')
-    expect(localStorage.getItem('alir.not-to-spend')).toBe('savings')
-    await page.findAll('.choice input')[1]!.setValue(true)
-    expect(localStorage.getItem('alir.not-to-spend')).toBeNull()
+    await tick(true) // the ledger does not answer
+    expect(text('.available')).toBe('Rp 100.000')
+    expect((page.findAll('.choice input')[1]!.element as HTMLInputElement).checked).toBe(false)
+    expect(text('.popover [role=alert]')).not.toBe('')
+    await tick(true)
+    expect(text('.available')).toBe('Rp 5.100.000')
+    expect(text('.popover [role=alert]')).toBe('')
+    expect(sent('PATCH /accounts/savings').map((call) => call.body)).toEqual([{ savings: true }, { savings: false }, { savings: false }])
+    expect(sent('GET /accounts')).toHaveLength(1)
   })
 
   it('leads from a category to its transactions', async () => {
@@ -128,7 +142,7 @@ describe('overview', () => {
     await page.get('#name').setValue('BCA')
     await page.get('#openingBalance').setValue('12500000')
     await press('Add account')
-    expect(sent('POST /accounts')[0]!.body).toEqual({ name: 'BCA', type: 'BANK', openingBalance: 1_250_000_000 })
+    expect(sent('POST /accounts')[0]!.body).toEqual({ name: 'BCA', type: 'BANK', openingBalance: 1_250_000_000, savings: false })
     expect(sent('GET /accounts').length).toBeGreaterThan(1)
   })
 })
@@ -463,16 +477,18 @@ describe('accounts', () => {
     expect(page.get('dialog').text()).toContain('How much do you owe now?')
     await page.get('#openingBalance').setValue('2677000')
     await press('Add account')
-    expect(sent('POST /accounts')[0]!.body).toEqual({ name: 'Mandiri card', type: 'CREDIT_CARD', openingBalance: -267_700_000 })
+    expect(sent('POST /accounts')[0]!.body).toEqual({ name: 'Mandiri card', type: 'CREDIT_CARD', openingBalance: -267_700_000, savings: false })
     expect(page.find('dialog').exists()).toBe(false)
   })
 
   it('does not send minus zero for a new card', async () => {
     const { page, press, sent } = await open('/accounts?add=yes', { 'POST /accounts': { status: 201, body: ACCOUNTS[0] } })
     await page.get('#name').setValue('Card')
+    await page.get('[name=savings]').setValue(true)
     await page.get('#accountType').setValue('LOAN')
+    expect(page.find('[name=savings]').exists()).toBe(false)
     await press('Add account')
-    expect(sent('POST /accounts')[0]!.body).toMatchObject({ openingBalance: 0 })
+    expect(sent('POST /accounts')[0]!.body).toMatchObject({ openingBalance: 0, savings: false })
   })
 
   it('warns that a lost answer may mean a second account', async () => {
@@ -484,13 +500,15 @@ describe('accounts', () => {
   })
 
   it('renames and archives', async () => {
-    const { page, press, sent } = await open('/accounts', { 'PATCH /accounts/bca': { body: ACCOUNTS[0] } })
+    const { page, press, sent, text } = await open('/accounts', { 'PATCH /accounts/bca': { body: ACCOUNTS[0] } })
     await press('Change BCA, Rp 100.000')
     await page.get('#name').setValue('BCA main')
-    await press('Save name')
+    await page.get('[name=savings]').setValue(true)
+    expect(text('dialog .preview')).toContain('Bank account, savings')
+    await press('Save')
     await press('Change BCA, Rp 100.000')
     await press('Archive')
-    expect(sent('PATCH /accounts/bca').map((call) => call.body)).toEqual([{ name: 'BCA main' }, { archived: true }])
+    expect(sent('PATCH /accounts/bca').map((call) => call.body)).toEqual([{ name: 'BCA main', savings: true }, { archived: true }])
   })
 })
 
@@ -619,21 +637,23 @@ describe('settings', () => {
     expect(text('.end [role=status]')).toBe('Saved')
   })
 
-  it('adds, renames and archives categories', async () => {
+  it('adds, changes and archives categories', async () => {
     const { page, press, sent, text } = await open('/settings', {
       'POST /categories': [{ status: 409, body: { detail: 'You already have a category with this name.' } }, { status: 201, body: CATEGORIES[1] }],
       'PATCH /categories/food': { body: CATEGORIES[1] },
       'PATCH /categories/pets': { body: CATEGORIES[2] },
-      'GET /categories': [{ body: CATEGORIES }, { body: CATEGORIES.map((c) => (c.id === 'food' ? { ...c, name: 'Makan' } : c)) }],
+      'GET /categories': [{ body: CATEGORIES }, { body: CATEGORIES.map((c) => (c.id === 'food' ? { ...c, name: 'Makan', icon: 'COFFEE' } : c)) }],
     })
     expect(page.findAll('li strong').map((s) => s.text())).toEqual(['Food', 'Salary', 'Pets'])
     const green = page.get('li .badge').attributes('style')
-    await press('Rename Food')
+    await press('Change Food')
+    expect((page.get('[name=icon][value=FOOD]').element as HTMLInputElement).checked).toBe(true)
+    await page.get('[name=icon][value=COFFEE]').setValue()
     await page.get('#name').setValue('Makan')
-    await press('Save name')
-    expect(sent('PATCH /categories/food')[0]!.body).toEqual({ name: 'Makan' })
+    await press('Save')
+    expect(sent('PATCH /categories/food')[0]!.body).toEqual({ name: 'Makan', icon: 'COFFEE' })
     expect(text('li strong')).toBe('Makan')
-    expect(page.get('li .badge').attributes('style')).toBe(green) // still the look of Food
+    expect(page.get('li .badge').attributes('style')).not.toBe(green)
     await press('Add category')
     await page.get('#name').setValue('Salary')
     await press('Add category')
@@ -641,7 +661,7 @@ describe('settings', () => {
     await page.get('#name').setValue('Bonus')
     await page.get('#kind').setValue('INCOME')
     await press('Add category')
-    expect(sent('POST /categories')[1]!.body).toEqual({ name: 'Bonus', kind: 'INCOME' })
+    expect(sent('POST /categories')[1]!.body).toEqual({ name: 'Bonus', kind: 'INCOME', icon: 'LABEL' })
     await press('Archive Makan')
     await press('Use Pets again')
     expect([sent('PATCH /categories/food')[1]!.body, sent('PATCH /categories/pets')[0]!.body]).toEqual([{ archived: true }, { archived: false }])

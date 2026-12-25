@@ -22,6 +22,14 @@ The ledger knows where your money is and where it went. It is the only service t
 
 A credit card or loan normally has a negative balance, because it is money you owe.
 
+## Adding a field later
+
+`savings` and `icon` came when other services were already running. Three things kept that safe:
+
+1. **The database first.** `V5__savings_and_icons.sql` adds both columns with a default value. Existing rows are valid at once, and the categories you already had get their icon.
+2. **New fields are optional.** A client that does not know `savings` can still add an account. That is why the contract is version 1.1 and the address is still `/api/v1`.
+3. **The events stay as they are.** Budgets and reports do not need savings or icons, so they never hear about them. An event should only contain what others need.
+
 ## Nobody sees other people's data
 
 There are three layers:

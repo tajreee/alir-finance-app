@@ -25,7 +25,7 @@ Then it walks forwards, day by day. Transactions and rules after today give the 
 
 ## Money to spend
 
-The ledger does not know that an account is for savings. So you choose: click **Choose accounts** below the big number. The browser stores the ids of the accounts that you leave out as `alir.not-to-spend`. In another browser, you have to choose again.
+Savings are not money to spend. You say which accounts are savings with **Choose accounts** below the big number, or when you add or change an account. The ledger stores it as `savings`, so your phone and your computer agree. A credit card or loan can never be savings: the ledger refuses it, and so does the database.
 
 ## A budget is a moment behind
 

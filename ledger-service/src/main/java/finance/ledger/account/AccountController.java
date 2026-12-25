@@ -28,17 +28,18 @@ class AccountController {
     record CreateRequest(
             @NotNull @Name String name,
             @NotNull AccountType type,
-            @Min(-Money.MAX) @Max(Money.MAX) Long openingBalance) {}
+            @Min(-Money.MAX) @Max(Money.MAX) Long openingBalance,
+            Boolean savings) {}
 
-    record UpdateRequest(@Name String name, Boolean archived) {}
+    record UpdateRequest(@Name String name, Boolean archived, Boolean savings) {}
 
     record Response(UUID id, String name, AccountType type, String currency, long openingBalance, long balance,
-            boolean archived, Instant createdAt) {
+            boolean archived, boolean savings, Instant createdAt) {
 
         static Response of(AccountWithBalance a) {
             return new Response(a.account().getId(), a.account().getName(), a.account().getType(),
                     a.account().getCurrency(), a.account().getOpeningBalance(), a.balance(),
-                    a.account().isArchived(), a.account().getCreatedAt());
+                    a.account().isArchived(), a.account().isSavings(), a.account().getCreatedAt());
         }
     }
 
@@ -62,14 +63,15 @@ class AccountController {
     @ResponseStatus(HttpStatus.CREATED)
     Response create(@CurrentUser UUID userId, @Valid @RequestBody CreateRequest body) {
         long openingBalance = body.openingBalance() == null ? 0 : body.openingBalance();
-        return Response.of(accounts.create(userId, body.name(), body.type(), openingBalance));
+        return Response.of(accounts.create(userId, body.name(), body.type(), openingBalance,
+                Boolean.TRUE.equals(body.savings())));
     }
 
     @PatchMapping("/{id}")
     Response update(@CurrentUser UUID userId, @PathVariable UUID id, @Valid @RequestBody UpdateRequest body) {
-        if (body.name() == null && body.archived() == null) {
-            throw new InvalidFieldException("name", "send at least one of name and archived");
+        if (body.name() == null && body.archived() == null && body.savings() == null) {
+            throw new InvalidFieldException("name", "send at least one of name, archived and savings");
         }
-        return Response.of(accounts.update(userId, id, body.name(), body.archived()));
+        return Response.of(accounts.update(userId, id, body.name(), body.archived(), body.savings()));
     }
 }

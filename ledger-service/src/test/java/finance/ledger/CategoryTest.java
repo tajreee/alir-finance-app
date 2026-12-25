@@ -32,6 +32,20 @@ class CategoryTest extends ApiTest {
     }
 
     @Test
+    void chooseAnIcon() {
+        String id = category(ana, "Cats", "EXPENSE");
+        assertThat(ok(get(ana, "/categories"))).singleElement()
+                .satisfies(c -> assertThat(c.get("icon").asString()).isEqualTo("LABEL"));
+        assertThat(ok(send(HttpMethod.PATCH, ana, "/categories/" + id, "{'icon':'PETS'}")).get("icon").asString()).isEqualTo("PETS");
+        var renamed = ok(send(HttpMethod.PATCH, ana, "/categories/" + id, "{'name':'Kucing'}"));
+        assertThat(renamed.get("icon").asString()).isEqualTo("PETS");
+        assertThat(ok(post(ana, "/categories", "{'name':'Kopi','kind':'EXPENSE','icon':'COFFEE'}")).get("icon").asString())
+                .isEqualTo("COFFEE");
+        problem(send(HttpMethod.PATCH, ana, "/categories/" + id, "{'icon':'<svg>'}"), 400);
+        problem(send(HttpMethod.PATCH, ana, "/categories/" + id, "{}"), 400);
+    }
+
+    @Test
     void otherUsersCannotReachIt() {
         String id = category(ana, "Food", "EXPENSE");
         UUID budi = newUser();

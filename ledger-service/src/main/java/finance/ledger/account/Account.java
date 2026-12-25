@@ -27,6 +27,8 @@ public class Account {
     private String currency;
     private long openingBalance;
     private boolean archived;
+    /** Set aside, so it is not money to spend. */
+    private boolean savings;
     /** Hibernate raises this with every change, and refuses a change based on an old version. Null until saved. */
     @Version
     private Integer version;
@@ -34,13 +36,14 @@ public class Account {
 
     protected Account() {} // for Hibernate
 
-    Account(UUID userId, String name, AccountType type, String currency, long openingBalance) {
+    Account(UUID userId, String name, AccountType type, String currency, long openingBalance, boolean savings) {
         this.id = UUID.randomUUID();
         this.userId = userId;
         this.name = name;
         this.type = type;
         this.currency = currency;
         this.openingBalance = openingBalance;
+        this.savings = savings;
         this.createdAt = Instant.now().truncatedTo(ChronoUnit.MICROS); // what PostgreSQL can store
     }
 
@@ -50,6 +53,10 @@ public class Account {
 
     void setArchived(boolean archived) {
         this.archived = archived;
+    }
+
+    void setSavings(boolean savings) {
+        this.savings = savings;
     }
 
     public UUID getId() {
@@ -78,6 +85,10 @@ public class Account {
 
     public boolean isArchived() {
         return archived;
+    }
+
+    public boolean isSavings() {
+        return savings;
     }
 
     public Integer getVersion() {

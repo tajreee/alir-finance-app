@@ -21,6 +21,8 @@ public class Category {
     private String name;
     @Enumerated(EnumType.STRING)
     private CategoryKind kind;
+    @Enumerated(EnumType.STRING)
+    private CategoryIcon icon;
     private boolean archived;
     @Version
     private Integer version;
@@ -28,16 +30,21 @@ public class Category {
 
     protected Category() {} // for Hibernate
 
-    Category(UUID userId, String name, CategoryKind kind) {
+    Category(UUID userId, String name, CategoryKind kind, CategoryIcon icon) {
         this.id = UUID.randomUUID();
         this.userId = userId;
         this.name = name;
         this.kind = kind;
+        this.icon = icon;
         this.createdAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
     }
 
     void rename(String name) {
         this.name = name;
+    }
+
+    void setIcon(CategoryIcon icon) {
+        this.icon = icon;
     }
 
     void setArchived(boolean archived) {
@@ -58,6 +65,10 @@ public class Category {
 
     public CategoryKind getKind() {
         return kind;
+    }
+
+    public CategoryIcon getIcon() {
+        return icon;
     }
 
     public boolean isArchived() {

@@ -41,6 +41,30 @@ class AccountTest extends ApiTest {
         assertThat(events(ana)).extracting(e -> e.data().get("version").asInt()).containsExactly(0, 1, 2);
     }
 
+    @Test
+    void setMoneyAside() {
+        var created = ok(post(ana, "/accounts", "{'name':'Tabungan','type':'BANK','savings':true}"));
+        assertThat(created.get("savings").asBoolean()).isTrue();
+        String id = account(ana, "BCA", 0);
+        assertThat(ok(get(ana, "/accounts/" + id)).get("savings").asBoolean()).isFalse();
+
+        var changed = ok(send(HttpMethod.PATCH, ana, "/accounts/" + id, "{'savings':true}"));
+        assertThat(changed.get("savings").asBoolean()).isTrue();
+        assertThat(changed.get("name").asString()).isEqualTo("BCA");
+        ok(send(HttpMethod.PATCH, ana, "/accounts/" + id, "{'name':'BCA lama'}"));
+        assertThat(ok(get(ana, "/accounts/" + id)).get("savings").asBoolean()).isTrue();
+    }
+
+    @Test
+    void aDebtIsNeverSavings() {
+        assertThat(problem(post(ana, "/accounts", "{'name':'Visa','type':'CREDIT_CARD','savings':true}"), 400))
+                .containsExactly("savings");
+        String loan = ok(post(ana, "/accounts", "{'name':'KPR','type':'LOAN','savings':false}")).get("id").asString();
+        assertThat(problem(send(HttpMethod.PATCH, ana, "/accounts/" + loan, "{'name':'New','savings':true}"), 400))
+                .containsExactly("savings");
+        assertThat(ok(get(ana, "/accounts/" + loan)).get("name").asString()).isEqualTo("KPR");
+    }
+
     @ParameterizedTest
     @CsvSource(quoteCharacter = '`', textBlock = """
             `{}`                                                             | name,type

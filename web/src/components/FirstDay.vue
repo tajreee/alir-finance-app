@@ -2,15 +2,14 @@
 import AccountForm from '@/components/AccountForm.vue'
 import DarkPanel from '@/components/DarkPanel.vue'
 import LookBadge from '@/components/LookBadge.vue'
-import { categoryLook } from '@/looks'
+import { CATEGORY_ICONS, categoryLook } from '@/looks'
 import { useLedger } from '@/stores/ledger'
 
 const ledger = useLedger()
 const TIPS = [
-  { name: 'Food', title: 'Record something you bought today', text: 'Press N on any page to start. Do it right after you pay, and it takes a moment.' },
-  { name: 'Entertainment', title: 'Set a limit for one category', text: 'Start with the one that surprises you every month. You get an alert at 80%.' },
-]
-const example = (name: string) => categoryLook({ id: name, name, kind: 'EXPENSE', archived: false })
+  { icon: 'FOOD', title: 'Record something you bought today', text: 'Press N on any page to start. Do it right after you pay, and it takes a moment.' },
+  { icon: 'ENTERTAINMENT', title: 'Set a limit for one category', text: 'Start with the one that surprises you every month. You get an alert at 80%.' },
+] as const
 </script>
 
 <!-- What a new user sees instead of an empty overview. -->
@@ -22,14 +21,14 @@ const example = (name: string) => categoryLook({ id: name, name, kind: 'EXPENSE'
   </DarkPanel>
   <h2 class="after">After that</h2>
   <div class="tips">
-    <section v-for="tip in TIPS" :key="tip.name" class="card tip">
-      <LookBadge :look="example(tip.name)" :size="48" />
+    <section v-for="tip in TIPS" :key="tip.icon" class="card tip">
+      <LookBadge :look="CATEGORY_ICONS[tip.icon]" :size="48" />
       <div><h2>{{ tip.title }}</h2><p>{{ tip.text }}</p></div>
     </section>
   </div>
   <section class="card">
     <h2>Your categories are ready</h2>
-    <p class="hint">You can rename or archive them later, in Settings.</p>
+    <p class="hint">You can change or archive them later, in Settings.</p>
     <ul>
       <li v-for="category in ledger.categories" :key="category.id"><LookBadge :look="categoryLook(category)" :size="54" />{{ category.name }}</li>
     </ul>

@@ -1,8 +1,7 @@
-import { ArrowLeftRight, Banknote, Briefcase, Clapperboard, Coins, CreditCard, Gift, HandCoins, HeartPulse, House, Landmark, ReceiptText, ShoppingBag, Smartphone, Tag, TrainFront, Utensils } from '@lucide/vue'
-import { type Component, ref } from 'vue'
+import { ArrowLeftRight, Baby, Banknote, Briefcase, Car, ChartLine, Clapperboard, Coffee, Coins, CreditCard, Dumbbell, Gamepad2, Gift, GraduationCap, HandCoins, HandHeart, HeartPulse, House, Landmark, Laptop, PawPrint, Plane, ReceiptText, Shirt, ShoppingBag, ShoppingCart, Smartphone, Tag, TrainFront, Users, Utensils, Wrench } from '@lucide/vue'
+import type { Component } from 'vue'
 
-import type { Account, AccountType, Category } from '@/api/ledger'
-import { read, write } from '@/storage'
+import type { Account, AccountType, Category, CategoryIcon } from '@/api/ledger'
 import { isDebt } from '@/stores/ledger'
 
 /** Colours and icons, see design/README.md. The colours follow rupiah notes. */
@@ -12,39 +11,50 @@ export interface Look {
 }
 
 const GREY = '#51625e'
-const CATEGORIES: Record<string, Look> = {
-  Housing: { color: '#1f4e9e', icon: House },
-  Food: { color: '#14714a', icon: Utensils },
-  Bills: { color: '#6a3fa0', icon: ReceiptText },
-  Shopping: { color: '#a8560f', icon: ShoppingBag },
-  Entertainment: { color: '#a63a74', icon: Clapperboard },
-  Transport: { color: '#6f6d0c', icon: TrainFront },
-  Health: { color: GREY, icon: HeartPulse },
-  'Other expenses': { color: GREY, icon: Gift },
-  Salary: { color: '#10503f', icon: Briefcase },
-  'Other income': { color: '#10503f', icon: Coins },
-}
 const NOTES = ['#1f4e9e', '#a8560f', '#6a3fa0', '#14714a', '#a63a74', '#6f6d0c']
+const [BLUE, ORANGE, PURPLE, GREEN, PINK, OLIVE] = NOTES as [string, string, string, string, string, string]
+const DARK_GREEN = '#10503f'
+
+/** The ledger only knows what a category is about. How that looks is decided here. In the order of the dialog. */
+export const CATEGORY_ICONS: Record<CategoryIcon, Look & { label: string }> = {
+  LABEL: { label: 'Label', color: GREY, icon: Tag },
+  FOOD: { label: 'Food', color: GREEN, icon: Utensils },
+  GROCERIES: { label: 'Groceries', color: GREEN, icon: ShoppingCart },
+  COFFEE: { label: 'Coffee', color: ORANGE, icon: Coffee },
+  HOME: { label: 'Home', color: BLUE, icon: House },
+  BILLS: { label: 'Bills', color: PURPLE, icon: ReceiptText },
+  PHONE: { label: 'Phone', color: PURPLE, icon: Smartphone },
+  REPAIRS: { label: 'Repairs', color: BLUE, icon: Wrench },
+  TRANSPORT: { label: 'Transport', color: OLIVE, icon: TrainFront },
+  CAR: { label: 'Car', color: OLIVE, icon: Car },
+  TRAVEL: { label: 'Travel', color: BLUE, icon: Plane },
+  SHOPPING: { label: 'Shopping', color: ORANGE, icon: ShoppingBag },
+  CLOTHES: { label: 'Clothes', color: PINK, icon: Shirt },
+  ENTERTAINMENT: { label: 'Entertainment', color: PINK, icon: Clapperboard },
+  GAMES: { label: 'Games', color: PURPLE, icon: Gamepad2 },
+  SPORT: { label: 'Sport', color: ORANGE, icon: Dumbbell },
+  HEALTH: { label: 'Health', color: GREY, icon: HeartPulse },
+  FAMILY: { label: 'Family', color: PINK, icon: Users },
+  BABY: { label: 'Baby', color: PINK, icon: Baby },
+  PETS: { label: 'Pets', color: ORANGE, icon: PawPrint },
+  EDUCATION: { label: 'Education', color: BLUE, icon: GraduationCap },
+  GIFT: { label: 'Gift', color: GREY, icon: Gift },
+  DONATION: { label: 'Donation', color: GREEN, icon: HandHeart },
+  WORK: { label: 'Work', color: DARK_GREEN, icon: Briefcase },
+  FREELANCE: { label: 'Freelance', color: DARK_GREEN, icon: Laptop },
+  INVESTMENT: { label: 'Investment', color: DARK_GREEN, icon: ChartLine },
+  MONEY: { label: 'Money', color: DARK_GREEN, icon: Coins },
+}
 
 export const TRANSFER: Look = { color: GREY, icon: ArrowLeftRight }
 export const NO_CATEGORY: Look = { color: GREY, icon: Tag }
 
-const RENAMED = 'alir.looks'
-/** The first names of renamed categories, as "id:name", because the look depends on that name. */
-const firstNames = ref(new Map((read(RENAMED) ?? '').split(',').filter(Boolean).map((pair) => pair.split(':') as [string, string])))
-
-/** Call this before a category gets a new name, so that Food stays green when it is called Makan. */
-export function keepLook(category: Category) {
-  if (!(category.name in CATEGORIES) || firstNames.value.has(category.id)) return
-  firstNames.value = new Map(firstNames.value).set(category.id, category.name)
-  write(RENAMED, [...firstNames.value].map((pair) => pair.join(':')).join(','))
-}
-
-/** The ledger does not store looks. A category that we do not know gets a colour that depends on its id, so it never changes. */
-export function categoryLook(category: Category | undefined): Look {
+/** The general icon has a colour that depends on the category's id, so it is different for each but never changes. */
+export function categoryLook(category: Pick<Category, 'id' | 'icon'> | undefined): Look {
   if (!category) return NO_CATEGORY
+  if (category.icon !== 'LABEL') return CATEGORY_ICONS[category.icon] ?? NO_CATEGORY // a newer ledger may know more icons
   const number = [...category.id].reduce((total, letter) => (total * 31 + letter.charCodeAt(0)) >>> 0, 0)
-  return CATEGORIES[firstNames.value.get(category.id) ?? category.name] ?? { color: NOTES[number % NOTES.length]!, icon: Tag }
+  return { color: NOTES[number % NOTES.length]!, icon: Tag }
 }
 
 /** Each account gets the next note. Money that is owed is always dark. */

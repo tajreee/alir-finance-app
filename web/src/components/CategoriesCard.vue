@@ -55,7 +55,7 @@ async function archive(category: Category, on: boolean) {
         <li v-for="category in group.items" :key="category.id">
           <LookBadge :look="categoryLook(category)" :size="42" />
           <span><strong>{{ category.name }}</strong>{{ used(category) }}</span>
-          <button type="button" :aria-label="`Rename ${category.name}`" title="Rename" @click="editing = category"><Pencil :size="18" aria-hidden="true" /></button>
+          <button type="button" :aria-label="`Change ${category.name}`" title="Change" @click="editing = category"><Pencil :size="18" aria-hidden="true" /></button>
           <button type="button" :aria-label="`Archive ${category.name}`" title="Archive" @click="archive(category, true)"><Archive :size="18" aria-hidden="true" /></button>
         </li>
       </ul>

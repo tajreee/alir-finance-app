@@ -84,5 +84,4 @@ You register in `user-service`, but the ledger only hears about you through Sola
 
 ## Not done yet
 
-- The ledger does not store colours or icons. The app knows them by the first name of the category, and only this browser remembers that name.
 - An opening balance has no date. So the chart shows it in all earlier months too.

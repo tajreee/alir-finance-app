@@ -8,6 +8,7 @@ import BalanceLine from '@/components/BalanceLine.vue'
 import BaseButton from '@/components/BaseButton.vue'
 import CategoryTiles from '@/components/CategoryTiles.vue'
 import DarkPanel from '@/components/DarkPanel.vue'
+import ErrorMessage from '@/components/ErrorMessage.vue'
 import FirstDay from '@/components/FirstDay.vue'
 import LookBadge from '@/components/LookBadge.vue'
 import MonthPicker from '@/components/MonthPicker.vue'
@@ -55,7 +56,7 @@ watch(
   { immediate: true },
 )
 
-const { choices, spendable, count } = useSpendable()
+const { choices, spendable, count, problem } = useSpendable()
 const line = computed(() => {
   const accounts = new Set(spendable.value.map((account) => account.id))
   const planned = running.value ? plan(rules.value, addDays(now, 1), lastDay(month.value)) : []
@@ -135,8 +136,9 @@ const inDays = (date: string) => (daysBetween(now, date) === 1 ? 'Tomorrow' : `I
             <PopoverButton class="choose" panel="Accounts that count">
               <template #button>Choose accounts</template>
               <p class="question">Which money is there to be spent?</p>
-              <label v-for="account in choices" :key="account.id" class="choice"><input type="checkbox" :checked="spendable.includes(account)" @change="count(account.id, ($event.target as HTMLInputElement).checked)" />{{ account.name }}<span>{{ rupiah(account.balance) }}</span></label>
-              <p class="note">Leave out your savings, for example. Only this browser remembers it.</p>
+              <label v-for="account in choices" :key="account.id" class="choice"><input type="checkbox" :checked="spendable.includes(account)" @change="count(account.id, $event.target as HTMLInputElement)" />{{ account.name }}<span>{{ rupiah(account.balance) }}</span></label>
+              <p class="note">An account that you leave out is marked as savings.</p>
+              <ErrorMessage :message="problem" />
             </PopoverButton>
             <template v-if="running && ledger.owe > 0"> You still owe {{ rupiah(ledger.owe) }}.</template>
           </p>

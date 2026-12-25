@@ -15,11 +15,21 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 public class CategoryService {
 
-    private static final List<String> DEFAULT_INCOME = List.of("Salary", "Other income");
-    private static final List<String> DEFAULT_EXPENSES = List.of("Food", "Transport", "Housing", "Bills", "Shopping",
-            "Health", "Entertainment", "Other expenses");
+    private record Default(String name, CategoryKind kind, CategoryIcon icon) {}
 
-    /** The content of ledger.category.changed.v1. */
+    private static final List<Default> DEFAULTS = List.of(
+            new Default("Salary", CategoryKind.INCOME, CategoryIcon.WORK),
+            new Default("Other income", CategoryKind.INCOME, CategoryIcon.MONEY),
+            new Default("Food", CategoryKind.EXPENSE, CategoryIcon.FOOD),
+            new Default("Transport", CategoryKind.EXPENSE, CategoryIcon.TRANSPORT),
+            new Default("Housing", CategoryKind.EXPENSE, CategoryIcon.HOME),
+            new Default("Bills", CategoryKind.EXPENSE, CategoryIcon.BILLS),
+            new Default("Shopping", CategoryKind.EXPENSE, CategoryIcon.SHOPPING),
+            new Default("Health", CategoryKind.EXPENSE, CategoryIcon.HEALTH),
+            new Default("Entertainment", CategoryKind.EXPENSE, CategoryIcon.ENTERTAINMENT),
+            new Default("Other expenses", CategoryKind.EXPENSE, CategoryIcon.GIFT));
+
+    /** The content of ledger.category.changed.v1. Without the icon: no other service needs it. */
     record CategoryChanged(UUID categoryId, UUID userId, int version, String name, CategoryKind kind, boolean archived) {}
 
     private final CategoryRepository categories;
@@ -37,24 +47,26 @@ public class CategoryService {
         return categories.findByUserIdOrderByKindAscNameAsc(userId);
     }
 
-    public Category create(UUID userId, String name, CategoryKind kind) {
+    public Category create(UUID userId, String name, CategoryKind kind, CategoryIcon icon) {
         users.require(userId);
-        return save(new Category(userId, name.strip(), kind));
+        return save(new Category(userId, name.strip(), kind, icon));
     }
 
     /** Gives a new user something to start with. */
     public void createDefaults(UUID userId) {
-        DEFAULT_INCOME.forEach(name -> save(new Category(userId, name, CategoryKind.INCOME)));
-        DEFAULT_EXPENSES.forEach(name -> save(new Category(userId, name, CategoryKind.EXPENSE)));
+        DEFAULTS.forEach(d -> save(new Category(userId, d.name(), d.kind(), d.icon())));
     }
 
     /** Changes only what is not null. */
-    public Category update(UUID userId, UUID id, String name, Boolean archived) {
+    public Category update(UUID userId, UUID id, String name, CategoryIcon icon, Boolean archived) {
         Category category = categories.findByIdAndUserId(id, userId)
                 .orElseThrow(() -> new NotFoundException("This category does not exist."));
         int before = category.getVersion();
         if (name != null) {
             category.rename(name.strip());
+        }
+        if (icon != null) {
+            category.setIcon(icon);
         }
         if (archived != null) {
             category.setArchived(archived);

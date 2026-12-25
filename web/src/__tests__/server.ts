@@ -35,16 +35,16 @@ export const noAnswer = () => {
   throw new TypeError('Failed to fetch')
 }
 
-const account = { currency: 'IDR', openingBalance: 0, archived: false, createdAt: '2026-12-01T00:00:00Z' }
+const account = { currency: 'IDR', openingBalance: 0, archived: false, savings: false, createdAt: '2026-12-01T00:00:00Z' }
 export const ACCOUNTS: Account[] = [
   { ...account, id: 'bca', name: 'BCA', type: 'BANK', balance: 10_000_000 },
   { ...account, id: 'old', name: 'Old wallet', type: 'E_WALLET', balance: 100_000, archived: true },
   { ...account, id: 'card', name: 'Card', type: 'CREDIT_CARD', balance: -3_000_000 },
 ]
 export const CATEGORIES: Category[] = [
-  { id: 'salary', name: 'Salary', kind: 'INCOME', archived: false },
-  { id: 'food', name: 'Food', kind: 'EXPENSE', archived: false },
-  { id: 'pets', name: 'Pets', kind: 'EXPENSE', archived: true },
+  { id: 'salary', name: 'Salary', kind: 'INCOME', icon: 'WORK', archived: false },
+  { id: 'food', name: 'Food', kind: 'EXPENSE', icon: 'FOOD', archived: false },
+  { id: 'pets', name: 'Pets', kind: 'EXPENSE', icon: 'LABEL', archived: true },
 ]
 export const transaction = (values: Partial<Transaction> = {}): Transaction => ({
   id: 'lunch',

@@ -55,7 +55,7 @@ If you add something while the page is open, it waits 1.2 seconds before it asks
 ## Settings
 
 - **Time zone:** `user-service` stores it and publishes `user.account.updated.v1`. The ledger hears it, because it must know when your day starts. This is the event from [Add a new event to a running system](../solace/adding-an-event.md).
-- **Categories:** you can rename them, for example Food to Makan. The colour and icon stay, because this browser remembers the first name as `alir.looks`. In another browser, a renamed category gets a general icon.
+- **Categories:** you can rename them and choose an icon, for example Food to Kopi with a cup. The ledger stores only the meaning, such as `COFFEE`. Which drawing and colour that is, `looks.ts` decides. Another app could draw a different cup.
 
 ## What the browser remembers
 
@@ -63,11 +63,9 @@ If you add something while the page is open, it waits 1.2 seconds before it asks
 |---|---|
 | `alir.signed-in` | There may be a session |
 | `alir.theme` | Light or dark |
-| `alir.not-to-spend` | Accounts that do not count as money to spend |
-| `alir.looks` | The first names of renamed categories |
 | `alir.no-shortcut` | N was turned off |
 
-There are no amounts and no tokens in it.
+There are no amounts and no tokens in it. Something that must be the same on every device belongs in a service, not here.
 
 ## Try it
 

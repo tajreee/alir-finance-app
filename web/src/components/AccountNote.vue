@@ -4,13 +4,13 @@ import NotePaper from '@/components/NotePaper.vue'
 import { ACCOUNT_TYPES } from '@/looks'
 import { rupiah } from '@/money'
 
-defineProps<{ name: string; type: AccountType; balance: number; color: string; text?: string }>()
+defineProps<{ name: string; type: AccountType; balance: number; color: string; savings?: boolean; text?: string }>()
 </script>
 
 <template>
   <NotePaper class="note" :color>
     <span class="name">{{ name }}</span>
-    <span class="type">{{ ACCOUNT_TYPES[type].label }}</span>
+    <span class="type">{{ ACCOUNT_TYPES[type].label }}<template v-if="savings">, savings</template></span>
     <span class="balance">{{ rupiah(balance) }}</span>
     <span class="text">{{ text }}</span>
   </NotePaper>

@@ -92,7 +92,7 @@ function close() {
     <ul class="notes">
       <li v-for="account in ledger.open" :key="account.id">
         <button type="button" class="open" :aria-label="`Change ${account.name}, ${rupiah(account.balance)}`" @click="editing = account">
-          <AccountNote :name="account.name" :type="account.type" :balance="account.balance" :color="accountColor(account, ledger.accounts)" :text="news(account)" />
+          <AccountNote :name="account.name" :type="account.type" :balance="account.balance" :color="accountColor(account, ledger.accounts)" :savings="account.savings" :text="news(account)" />
         </button>
       </li>
       <li>

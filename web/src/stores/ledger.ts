@@ -59,6 +59,11 @@ export const useLedger = defineStore('ledger', () => {
     await load()
   }
 
+  /** One account is different, but no money moved: nothing has to be loaded again. */
+  function put(account: api.Account) {
+    accounts.value = accounts.value.map((old) => (old.id === account.id ? account : old))
+  }
+
   watch(
     () => session.user?.id,
     (id) => {
@@ -73,7 +78,7 @@ export const useLedger = defineStore('ledger', () => {
   const account = (id: string | null | undefined) => accounts.value.find((a) => a.id === id)
   const category = (id: string | null | undefined) => categories.value.find((c) => c.id === id)
 
-  return { accounts, categories, open, state, preparing, changes, netWorth, have, owe, load, changed, account, category }
+  return { accounts, categories, open, state, preparing, changes, netWorth, have, owe, load, changed, put, account, category }
 })
 
 const sum = (accounts: api.Account[]) => accounts.reduce((total, account) => total + account.balance, 0)

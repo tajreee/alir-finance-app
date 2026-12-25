@@ -6,5 +6,9 @@ public enum AccountType {
     BANK,
     E_WALLET,
     CREDIT_CARD,
-    LOAN
+    LOAN;
+
+    boolean isDebt() {
+        return this == CREDIT_CARD || this == LOAN;
+    }
 }

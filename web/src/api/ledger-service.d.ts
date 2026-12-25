@@ -39,7 +39,7 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Rename or archive an account
+         * Rename or archive an account, or mark it as savings
          * @description Accounts cannot be deleted, because their transactions would lose their meaning. An archived account cannot be used for new transactions.
          */
         patch: operations["updateAccount"];
@@ -78,7 +78,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Rename or archive a category */
+        /** Rename or archive a category, or change its icon */
         patch: operations["updateCategory"];
         trace?: never;
     };
@@ -181,6 +181,11 @@ export interface components {
         AccountType: "CASH" | "BANK" | "E_WALLET" | "CREDIT_CARD" | "LOAN";
         /** @enum {string} */
         CategoryKind: "INCOME" | "EXPENSE";
+        /**
+         * @description What the category is about. Each client chooses its own drawing for it. LABEL is the general one.
+         * @enum {string}
+         */
+        CategoryIcon: "LABEL" | "FOOD" | "GROCERIES" | "COFFEE" | "HOME" | "BILLS" | "PHONE" | "REPAIRS" | "TRANSPORT" | "CAR" | "TRAVEL" | "SHOPPING" | "CLOTHES" | "ENTERTAINMENT" | "GAMES" | "SPORT" | "HEALTH" | "FAMILY" | "BABY" | "PETS" | "EDUCATION" | "GIFT" | "DONATION" | "WORK" | "FREELANCE" | "INVESTMENT" | "MONEY";
         CreateAccount: {
             name: string;
             type: components["schemas"]["AccountType"];
@@ -190,11 +195,18 @@ export interface components {
              * @default 0
              */
             openingBalance: number;
+            /**
+             * @description Not possible for a credit card or loan
+             * @default false
+             */
+            savings: boolean | null;
         };
         /** @description Send at least one. A missing or null field stays as it is. */
-        UpdateNamed: {
+        UpdateAccount: {
             name?: string | null;
             archived?: boolean | null;
+            /** @description Not possible for a credit card or loan */
+            savings?: boolean | null;
         };
         Account: {
             /** Format: uuid */
@@ -211,6 +223,8 @@ export interface components {
              */
             balance: number;
             archived: boolean;
+            /** @description Money that is set aside: it is not money to spend */
+            savings: boolean;
             /** Format: date-time */
             createdAt: string;
         };
@@ -218,12 +232,21 @@ export interface components {
             /** @description Unique per kind */
             name: string;
             kind: components["schemas"]["CategoryKind"];
+            /** @description LABEL if it is missing */
+            icon?: components["schemas"]["CategoryIcon"] | null;
+        };
+        /** @description Send at least one. A missing or null field stays as it is. */
+        UpdateCategory: {
+            name?: string | null;
+            icon?: components["schemas"]["CategoryIcon"] | null;
+            archived?: boolean | null;
         };
         Category: {
             /** Format: uuid */
             id: string;
             name: string;
             kind: components["schemas"]["CategoryKind"];
+            icon: components["schemas"]["CategoryIcon"];
             archived: boolean;
         };
         TransactionDetails: {
@@ -505,7 +528,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UpdateNamed"];
+                "application/json": components["schemas"]["UpdateAccount"];
             };
         };
         responses: {
@@ -584,7 +607,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UpdateNamed"];
+                "application/json": components["schemas"]["UpdateCategory"];
             };
         };
         responses: {

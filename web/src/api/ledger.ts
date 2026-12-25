@@ -7,6 +7,7 @@ type Schemas = components['schemas']
 export type Account = Schemas['Account']
 export type AccountType = Schemas['AccountType']
 export type Category = Schemas['Category']
+export type CategoryIcon = Schemas['CategoryIcon']
 export type Transaction = Schemas['Transaction']
 export type TransactionDetails = Schemas['TransactionDetails']
 export type RecurringRule = Schemas['RecurringRule']
@@ -20,8 +21,8 @@ const PAGE = 100 // the most that the ledger sends at once
 
 export const listAccounts = () => request<Account[]>('GET', '/accounts')
 export const listCategories = () => request<Category[]>('GET', '/categories')
-export const createAccount = (body: { name: string; type: AccountType; openingBalance: number }) => request<Account>('POST', '/accounts', { body })
-export const updateAccount = (id: string, body: { name?: string; archived?: boolean }) => request<Account>('PATCH', `/accounts/${id}`, { body })
+export const createAccount = (body: { name: string; type: AccountType; openingBalance: number; savings: boolean }) => request<Account>('POST', '/accounts', { body })
+export const updateAccount = (id: string, body: { name?: string; archived?: boolean; savings?: boolean }) => request<Account>('PATCH', `/accounts/${id}`, { body })
 export const createTransaction = (body: TransactionDetails, idempotencyKey: string) => request<Transaction>('POST', '/transactions', { body, idempotencyKey })
 export const replaceTransaction = (id: string, body: TransactionDetails) => request<Transaction>('PUT', `/transactions/${id}`, { body })
 export const deleteTransaction = (id: string) => request<void>('DELETE', `/transactions/${id}`)
@@ -34,8 +35,8 @@ export const createRule = (body: RuleDetails) => request<RecurringRule>('POST', 
 export const replaceRule = (id: string, body: RuleDetails) => request<RecurringRule>('PUT', `/recurring-rules/${id}`, { body })
 export const pauseRule = (id: string, paused: boolean) => request<RecurringRule>('PATCH', `/recurring-rules/${id}`, { body: { paused } })
 export const deleteRule = (id: string) => request<void>('DELETE', `/recurring-rules/${id}`)
-export const createCategory = (body: { name: string; kind: CategoryKind }) => request<Category>('POST', '/categories', { body })
-export const updateCategory = (id: string, body: { name?: string; archived?: boolean }) => request<Category>('PATCH', `/categories/${id}`, { body })
+export const createCategory = (body: { name: string; kind: CategoryKind; icon: CategoryIcon }) => request<Category>('POST', '/categories', { body })
+export const updateCategory = (id: string, body: { name?: string; icon?: CategoryIcon; archived?: boolean }) => request<Category>('PATCH', `/categories/${id}`, { body })
 
 /** All transactions of a month, newest first. With `andLater`, also everything after it. */
 export async function listTransactions(month: string, andLater = false): Promise<Transaction[]> {
