@@ -52,6 +52,10 @@ docker start postgres finance-redis finance-solace finance-user-service finance-
 
 See [web/README.md](web/README.md). In short, in the folder `web`: `npm.cmd install`, then `npm.cmd run dev`, then open http://localhost:5173.
 
+## Run it on a server
+
+The files are in `infra/server`. The guide is [Running Alir on a server](docs/guides/server.md).
+
 ## Check the contracts
 
 ```powershell
@@ -83,3 +87,4 @@ foreach ($s in Get-ChildItem events\*.schema.json) {
 - [Accounts and transactions in the web app](docs/guides/frontend-accounts-and-transactions.md)
 - [The overview and budgets in the web app](docs/guides/frontend-overview-and-budgets.md)
 - [Recurring payments, reports and settings in the web app](docs/guides/frontend-recurring-reports-settings.md)
+- [Running Alir on a server](docs/guides/server.md)

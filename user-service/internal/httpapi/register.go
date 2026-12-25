@@ -37,6 +37,10 @@ type userResponse struct {
 }
 
 func (d Dependencies) register(w http.ResponseWriter, r *http.Request) {
+	if d.RegistrationClosed {
+		writeProblem(w, http.StatusForbidden, "This server does not accept new users.")
+		return
+	}
 	if !d.allowed(w, r, registerPerAddress, d.clientAddress(r)) {
 		return
 	}

@@ -1,6 +1,6 @@
 # Finance App: Architecture and Build Plan
 
-Status: approved. Phase 0 is complete. Phase 1 (identity) was completed on 2026-12-23 and phase 2 (gateway) on 2026-12-24. Phase 3 (ledger) was completed on 2026-12-24 too. Phase 4 (recurring transactions) was completed on 2026-12-24. Phase 5 (budgets) was completed on 2026-12-24. Phase 6 (reports) was completed on 2026-12-24, and with it the backend. Phase 7 (frontend) was completed on 2026-12-25, following the [design](../design/README.md). With it, all v1 features work in the browser. The app runs locally with `npm run dev`; serving it with HTTPS is not planned yet.
+Status: approved. Phase 0 is complete. Phase 1 (identity) was completed on 2026-12-23 and phase 2 (gateway) on 2026-12-24. Phase 3 (ledger) was completed on 2026-12-24 too. Phase 4 (recurring transactions) was completed on 2026-12-24. Phase 5 (budgets) was completed on 2026-12-24. Phase 6 (reports) was completed on 2026-12-24, and with it the backend. Phase 7 (frontend) was completed on 2026-12-25, following the [design](../design/README.md). With it, all v1 features work in the browser. The app runs locally with `npm run dev`. The files for a server with HTTPS are ready in `infra/server` ([guide](guides/server.md)); where it will run is not decided yet.
 
 ## 1. Goals
 
@@ -168,10 +168,11 @@ Testing: unit tests for domain rules, integration tests against a real PostgreSQ
 
 ## 9. Open decisions
 
-None at the moment.
+- **Where the app runs for daily use:** a rented server, or your own computer with a private network.
 
 ### Decided
 
+- **Savings and category icons (2026-12-25):** stored in the ledger, so every device shows the same.
 - **Name (2026-12-25):** Alir, Indonesian for "flow". The repository and the services keep their names.
 - **Design (2026-12-25):** version B of the prototype, with both themes.
 - **Frontend (2026-12-25):** Vue, in English, designed for a computer first, with a light and a dark theme.

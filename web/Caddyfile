@@ -1,0 +1,41 @@
+# The front door of the server: gives out the web app, and passes /api on to the gateway.
+# Caddy gets the HTTPS certificate by itself and renews it. The guide is docs/guides/server.md.
+{
+	admin off
+}
+
+{$SITE_ADDRESS} {
+	encode zstd gzip
+
+	header {
+		# From now on, browsers use only HTTPS for this address.
+		Strict-Transport-Security "max-age=31536000"
+		# The page may only load files from this server and only talk to it. A script that an
+		# attacker manages to put into the page does not run.
+		Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		-Server
+	}
+
+	handle /api/* {
+		reverse_proxy {$GATEWAY:gateway:8000}
+	}
+
+	# These names contain a fingerprint of the content, so a browser can keep the files forever.
+	# A missing one must be an error: it means that the page is older than the server.
+	handle /assets/* {
+		root * /srv
+		@found file
+		header @found Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	# Everything else is a page of the app. index.html is always checked for a new version.
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		header Cache-Control no-cache
+		file_server
+	}
+}

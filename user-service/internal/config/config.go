@@ -3,6 +3,7 @@ package config
 
 import (
 	"errors"
+	"fmt"
 
 	"finance/user-service/internal/solace"
 )
@@ -18,6 +19,8 @@ type Config struct {
 	// TrustedProxy is the gateway: the only one that may say on whose behalf
 	// it sends a request.
 	TrustedProxy string
+	// RegistrationClosed stops new users. Existing ones are not affected.
+	RegistrationClosed bool
 }
 
 // Load reads settings through getenv, which is os.Getenv outside of tests.
@@ -45,6 +48,13 @@ func Load(getenv func(string) string) (Config, error) {
 	}
 	if s := cfg.Solace; s.Host != "" && (s.VPN == "" || s.Username == "" || s.Password == "") {
 		return Config{}, errors.New("SOLACE_HOST also needs SOLACE_VPN, SOLACE_USERNAME and SOLACE_PASSWORD")
+	}
+	switch value := getenv("REGISTRATION"); value {
+	case "", "open":
+	case "closed":
+		cfg.RegistrationClosed = true
+	default:
+		return Config{}, fmt.Errorf("REGISTRATION must be open or closed, not %q", value)
 	}
 	return cfg, nil
 }

@@ -36,6 +36,21 @@ func TestLoadReadsAddress(t *testing.T) {
 	}
 }
 
+func TestLoadCanCloseRegistration(t *testing.T) {
+	for value, closed := range map[string]bool{"": false, "open": false, "closed": true} {
+		values := required()
+		values["REGISTRATION"] = value
+		if cfg, err := Load(env(values)); err != nil || cfg.RegistrationClosed != closed {
+			t.Errorf("%q: closed = %v, error = %v", value, cfg.RegistrationClosed, err)
+		}
+	}
+	values := required()
+	values["REGISTRATION"] = "close" // a typing mistake must not leave it open
+	if _, err := Load(env(values)); err == nil {
+		t.Error("a mistake was accepted")
+	}
+}
+
 func TestLoadNamesMissingSettings(t *testing.T) {
 	for name := range required() {
 		values := required()

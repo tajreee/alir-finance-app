@@ -107,7 +107,7 @@ Every colour has a name and two values in `styles/tokens.css`:
 --ink: light-dark(#10201c, #eaf2ef);
 ```
 
-The browser takes the first in the light theme and the second in the dark one. "Automatic" follows Windows. A choice in Settings is stored as `alir.theme`, and a short script in `index.html` reads it before anything is drawn. Otherwise the page would flash white at night.
+The browser takes the first in the light theme and the second in the dark one. "Automatic" follows Windows. A choice in Settings is stored as `alir.theme`, and a short script, `public/theme.js`, reads it before anything is drawn. Otherwise the page would flash white at night.
 
 In components, use only the names (`var(--ink)`), never a colour like `#10201c`. Then both themes work by themselves.
 
@@ -123,5 +123,5 @@ Start the app, open http://localhost:5173, and press F12 for the developer tools
 
 ## Not done yet
 
-- The app runs only with `npm run dev`. A web server with HTTPS for the built files comes later.
+- `npm run dev` is for your computer only. For a server, see [Running Alir on a server](server.md).
 - `npm audit` lists a few problems of medium severity in `@vue/test-utils`. It is only used by the tests and is not part of the app.

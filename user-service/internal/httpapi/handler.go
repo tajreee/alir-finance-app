@@ -26,6 +26,8 @@ type Dependencies struct {
 	// TrustedProxy is the host name or IP address of the gateway. Empty means
 	// that there is none.
 	TrustedProxy string
+	// RegistrationClosed refuses new users.
+	RegistrationClosed bool
 }
 
 // NewHandler returns the handler for every route of the service.

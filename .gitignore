@@ -24,3 +24,7 @@ Thumbs.db
 
 # Exported from the prototype in FigCraft
 /design/*.pdf
+
+# On a server
+/infra/server/secrets/
+/infra/server/backups/

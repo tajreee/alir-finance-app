@@ -269,6 +269,15 @@ export interface operations {
                 };
             };
             400: components["responses"]["InvalidRequest"];
+            /** @description This server does not accept new users */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description The email address is already registered */
             409: {
                 headers: {

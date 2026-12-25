@@ -5,7 +5,7 @@ import { read, write } from '@/storage'
 /** "system" follows the computer. It is the default and is never stored. */
 export type Theme = 'system' | 'light' | 'dark'
 
-const KEY = 'alir.theme' // also read by the script in index.html
+const KEY = 'alir.theme' // also read by public/theme.js
 const computerIsDark = window.matchMedia('(prefers-color-scheme: dark)')
 
 const chosen = ref<Theme>('system')

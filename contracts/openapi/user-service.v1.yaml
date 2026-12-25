@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: User service
-  version: 1.0.0
+  version: 1.1.0
   description: >
     Registration, login, tokens and profile. Access tokens are RS256 JWTs.
     The refresh token is only ever sent as an HttpOnly cookie, so browser
@@ -39,6 +39,11 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/User' }
         '400': { $ref: '#/components/responses/InvalidRequest' }
+        '403':
+          description: This server does not accept new users
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
         '409':
           description: The email address is already registered
           content:

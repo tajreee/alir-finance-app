@@ -28,8 +28,7 @@ const (
 // limited refuses callers that send too many requests.
 func limited(limiter Limiter, logger *slog.Logger, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// The gateway is the front door, so the connection comes from the
-		// caller. An X-Forwarded-For header here would be the caller's own.
+		// The caller's own address, also behind a web server: see caller.go.
 		address, _, err := net.SplitHostPort(r.RemoteAddr)
 		if err != nil {
 			address = r.RemoteAddr

@@ -65,6 +65,18 @@ func TestRegisterCreatesUser(t *testing.T) {
 	}
 }
 
+func TestRegisterCanBeClosed(t *testing.T) {
+	registrar := &fakeRegistrar{}
+	request := httptest.NewRequest(http.MethodPost, "/api/v1/auth/register", strings.NewReader(validBody))
+	request.Header.Set("Content-Type", "application/json")
+	response := httptest.NewRecorder()
+	NewHandler(Dependencies{Users: registrar, Limiter: &fakeLimiter{}, Logger: slog.New(slog.DiscardHandler), RegistrationClosed: true}).ServeHTTP(response, request)
+	expectProblem(t, response, http.StatusForbidden)
+	if registrar.input != nil {
+		t.Error("the user was created")
+	}
+}
+
 func TestRegisterRejectsBadRequests(t *testing.T) {
 	tests := []struct{ name, contentType, body string }{
 		{"wrong content type", "text/plain", validBody},

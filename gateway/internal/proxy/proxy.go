@@ -31,7 +31,10 @@ type Dependencies struct {
 	Tokens         TokenVerifier
 	Limiter        Limiter
 	AllowedOrigins []string // websites that may use the API from a browser
-	Logger         *slog.Logger
+	// WebServer is the host name or IP address of the web server in front of the
+	// gateway. Empty means that callers connect directly.
+	WebServer string
+	Logger    *slog.Logger
 }
 
 // NewHandler returns the handler for every route of the gateway. An address
@@ -65,7 +68,7 @@ func NewHandler(d Dependencies) http.Handler {
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 	// The cheapest check comes first. CORS is on the outside, so that a
 	// website can also read the errors of the checks after it.
-	mux.Handle("/", cors(d.AllowedOrigins, limited(d.Limiter, d.Logger, api)))
+	mux.Handle("/", behind(d.WebServer, cors(d.AllowedOrigins, limited(d.Limiter, d.Logger, api))))
 	return mux
 }
 

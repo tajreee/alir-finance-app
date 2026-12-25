@@ -52,7 +52,7 @@ func run(logger *slog.Logger) error {
 		Handler: proxy.NewHandler(proxy.Dependencies{
 			UserService: cfg.UserService, LedgerService: cfg.LedgerService, BudgetService: cfg.BudgetService, ReportService: cfg.ReportService,
 			Tokens: keys, Limiter: limiter,
-			AllowedOrigins: cfg.AllowedOrigins, Logger: logger,
+			AllowedOrigins: cfg.AllowedOrigins, WebServer: cfg.TrustedProxy, Logger: logger,
 		}),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,

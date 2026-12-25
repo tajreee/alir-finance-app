@@ -18,6 +18,7 @@ type Config struct {
 	ReportService  *url.URL
 	RedisURL       string
 	AllowedOrigins []string // websites that may use the API from a browser
+	TrustedProxy   string   // the web server in front, the only one that may say who is calling
 }
 
 // Load reads settings through getenv, which is os.Getenv outside of tests.
@@ -48,7 +49,7 @@ func Load(getenv func(string) string) (Config, error) {
 		}
 		origins = append(origins, origin)
 	}
-	return Config{addr, userService, ledgerService, budgetService, reportService, redisURL, origins}, nil
+	return Config{addr, userService, ledgerService, budgetService, reportService, redisURL, origins, getenv("TRUSTED_PROXY")}, nil
 }
 
 func service(getenv func(string) string, name, port string) (*url.URL, error) {

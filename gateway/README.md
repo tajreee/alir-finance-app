@@ -21,6 +21,7 @@ Start the other services too, each with its own `dev.ps1 docker`. Run `user-serv
 | `USER_SERVICE_URL` | yes | Address of `user-service`, such as `http://user-service:8001` |
 | `REDIS_URL` | yes | Redis connection, for counting requests |
 | `CORS_ALLOWED_ORIGINS` | no | Websites that may use the API from a browser, separated by commas. Empty means none. |
+| `TRUSTED_PROXY` | no | Host name or IP address of the web server in front of the gateway. Only its `X-Forwarded-For` header is believed. |
 | `LEDGER_SERVICE_URL` | yes | Address of `ledger-service`, such as `http://ledger-service:8002` |
 | `BUDGET_SERVICE_URL` | yes | Address of `budget-service`, such as `http://budget-service:8003` |
 | `REPORT_SERVICE_URL` | yes | Address of `report-service`, such as `http://report-service:8004` |

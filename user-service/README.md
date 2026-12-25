@@ -31,6 +31,7 @@ Plain `go test ./...` also works, but skips the PostgreSQL and Redis tests. Thos
 | `REDIS_URL` | yes | Redis connection, for counting attempts |
 | `JWT_PRIVATE_KEY_FILE` | yes | Private key that signs access tokens. `dev.ps1` creates it. |
 | `HTTP_ADDR` | no | Listen address. Default `127.0.0.1:8001`, reachable only from this computer. |
+| `REGISTRATION` | no | `open` or `closed`. Closed refuses new users. Default `open`. |
 | `TRUSTED_PROXY` | no | Host name or IP address of the gateway. Only its `X-Forwarded-For` header is believed. |
 | `SOLACE_HOST` | no | Broker address, such as `tcp://solace:55555`. Without it, events stay in the outbox. |
 | `SOLACE_VPN`, `SOLACE_USERNAME`, `SOLACE_PASSWORD` | with `SOLACE_HOST` | Broker login |

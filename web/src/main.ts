@@ -24,4 +24,10 @@ watch(
   },
 )
 
+// After an update of the server, a page that is still open asks for files that no longer exist. A
+// reload gets the new version. Not when the first page itself is missing: that would never stop.
+window.addEventListener('vite:preloadError', () => {
+  if (router.currentRoute.value.matched.length) location.reload()
+})
+
 app.mount('#app')

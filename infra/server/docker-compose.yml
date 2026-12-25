@@ -1,0 +1,214 @@
+# Everything for a server on the internet, with its own PostgreSQL. For development, use
+# ../docker-compose.yml. The guide is docs/guides/server.md.
+#   docker compose up -d --build
+name: alir
+
+x-common: &common
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+
+# Our own services need no special rights from Linux at all.
+x-service: &service
+  <<: *common
+  cap_drop: [ALL]
+
+x-solace: &solace
+  SOLACE_HOST: tcp://solace:55555
+  SOLACE_VPN: finance
+
+services:
+  # The only one that can be reached from the internet.
+  web:
+    <<: *common
+    build: ../../web
+    image: alir-web
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    environment:
+      SITE_ADDRESS: ${DOMAIN:?run setup.sh first}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - certificates:/data
+    depends_on: [gateway]
+    networks: [front]
+
+  gateway:
+    <<: *service
+    build: ../../gateway
+    image: alir-gateway
+    environment:
+      HTTP_ADDR: ":8000"
+      USER_SERVICE_URL: http://user-service:8001
+      LEDGER_SERVICE_URL: http://ledger-service:8002
+      BUDGET_SERVICE_URL: http://budget-service:8003
+      REPORT_SERVICE_URL: http://report-service:8004
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+      CORS_ALLOWED_ORIGINS: https://${DOMAIN}
+      TRUSTED_PROXY: web
+    depends_on:
+      redis: { condition: service_healthy }
+    networks: [front, back]
+
+  user-service:
+    <<: *service
+    build: ../../user-service
+    image: alir-user-service
+    environment:
+      <<: *solace
+      HTTP_ADDR: ":8001"
+      # Unencrypted, which is acceptable only because "back" is a network inside this one server.
+      DATABASE_URL: postgres://user_svc:${USER_DB_PASSWORD}@postgres:5432/user_db?sslmode=disable
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+      JWT_PRIVATE_KEY_FILE: /run/secrets/jwt-private.pem
+      TRUSTED_PROXY: gateway
+      REGISTRATION: ${REGISTRATION:-open}
+      SOLACE_USERNAME: user-service
+      SOLACE_PASSWORD: ${SOLACE_USER_SERVICE_PASSWORD}
+    volumes:
+      - ./secrets/jwt-private.pem:/run/secrets/jwt-private.pem:ro
+    depends_on: &needs
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      solace-setup: { condition: service_completed_successfully }
+    networks: [back]
+
+  ledger-service:
+    <<: *service
+    build: ../../ledger-service
+    image: alir-ledger-service
+    mem_limit: 512m
+    environment:
+      <<: *solace
+      HTTP_HOST: 0.0.0.0
+      DATABASE_URL: jdbc:postgresql://postgres:5432/ledger_db?sslmode=disable
+      DATABASE_USERNAME: ledger_svc
+      DATABASE_PASSWORD: ${LEDGER_DB_PASSWORD}
+      USER_SERVICE_JWKS_URL: http://user-service:8001/.well-known/jwks.json
+      SOLACE_USERNAME: ledger-service
+      SOLACE_PASSWORD: ${SOLACE_LEDGER_SERVICE_PASSWORD}
+    depends_on: *needs
+    networks: [back]
+
+  budget-service:
+    <<: *service
+    build: ../../budget-service
+    image: alir-budget-service
+    environment:
+      <<: *solace
+      HTTP_ADDR: ":8003"
+      DATABASE_URL: postgres://budget_svc:${BUDGET_DB_PASSWORD}@postgres:5432/budget_db?sslmode=disable
+      USER_SERVICE_JWKS_URL: http://user-service:8001/.well-known/jwks.json
+      SOLACE_USERNAME: budget-service
+      SOLACE_PASSWORD: ${SOLACE_BUDGET_SERVICE_PASSWORD}
+    depends_on: *needs
+    networks: [back]
+
+  report-service:
+    <<: *service
+    build: ../../report-service
+    image: alir-report-service
+    mem_limit: 512m
+    environment:
+      <<: *solace
+      HTTP_HOST: 0.0.0.0
+      DATABASE_URL: jdbc:postgresql://postgres:5432/report_db?sslmode=disable
+      DATABASE_USERNAME: report_svc
+      DATABASE_PASSWORD: ${REPORT_DB_PASSWORD}
+      USER_SERVICE_JWKS_URL: http://user-service:8001/.well-known/jwks.json
+      SOLACE_USERNAME: report-service
+      SOLACE_PASSWORD: ${SOLACE_REPORT_SERVICE_PASSWORD}
+    depends_on: *needs
+    networks: [back]
+
+  postgres:
+    <<: *common
+    image: postgres:18.6
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      USER_DB_PASSWORD: ${USER_DB_PASSWORD}
+      LEDGER_DB_PASSWORD: ${LEDGER_DB_PASSWORD}
+      BUDGET_DB_PASSWORD: ${BUDGET_DB_PASSWORD}
+      REPORT_DB_PASSWORD: ${REPORT_DB_PASSWORD}
+    volumes:
+      - postgres:/var/lib/postgresql
+      # Runs once, when the volume is still empty.
+      - ../postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      # Over the network: while init.sql is running, PostgreSQL only listens to local programs.
+      test: ["CMD", "pg_isready", "-q", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    networks: [back]
+
+  redis:
+    <<: *common
+    image: redis:8.12.2-alpine
+    command: ["sh", "-c", 'exec redis-server --requirepass "$$REDIS_PASSWORD" --save "" --appendonly no --maxmemory 64mb --maxmemory-policy allkeys-lru']
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -q PONG']
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks: [back]
+
+  solace:
+    <<: *common
+    image: solace/solace-pubsub-standard:10.26.0
+    shm_size: 1g
+    ulimits:
+      core: -1
+      nofile: { soft: 2448, hard: 1048576 }
+    environment:
+      username_admin_globalaccesslevel: admin
+      username_admin_password: ${SOLACE_ADMIN_PASSWORD}
+      system_scaling_maxconnectioncount: 100
+    # The manager UI, for this server only. Reach it through SSH, see the guide.
+    ports:
+      - "127.0.0.1:8081:8080"
+    volumes:
+      - solace:/var/lib/solace
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:5550/health-check/guaranteed-active"]
+      interval: 5s
+      timeout: 5s
+      retries: 6
+      start_period: 180s
+    networks: [back, manage]
+
+  # Creates the VPN, users and queues, and stops. You did this by hand in docs/solace/01-broker-setup.md.
+  solace-setup:
+    image: curlimages/curl:8.24.0
+    restart: "no"
+    entrypoint: ["sh", "/setup.sh"]
+    environment:
+      SOLACE_ADMIN_PASSWORD: ${SOLACE_ADMIN_PASSWORD}
+      SOLACE_USER_SERVICE_PASSWORD: ${SOLACE_USER_SERVICE_PASSWORD}
+      SOLACE_LEDGER_SERVICE_PASSWORD: ${SOLACE_LEDGER_SERVICE_PASSWORD}
+      SOLACE_BUDGET_SERVICE_PASSWORD: ${SOLACE_BUDGET_SERVICE_PASSWORD}
+      SOLACE_REPORT_SERVICE_PASSWORD: ${SOLACE_REPORT_SERVICE_PASSWORD}
+    volumes:
+      - ./solace-setup.sh:/setup.sh:ro
+    depends_on:
+      solace: { condition: service_healthy }
+    networks: [back]
+
+volumes:
+  certificates:
+  postgres:
+  solace:
+
+networks:
+  front:
+  # No way out to the internet: the services behind the gateway have no reason to go there.
+  back:
+    internal: true
+  manage:

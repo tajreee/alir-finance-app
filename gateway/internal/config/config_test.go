@@ -25,11 +25,11 @@ func TestLoadDefaults(t *testing.T) {
 }
 
 func TestLoadReadsSettings(t *testing.T) {
-	cfg, err := load(map[string]string{"HTTP_ADDR": ":9000", "CORS_ALLOWED_ORIGINS": "http://localhost:5173, https://app.example"})
+	cfg, err := load(map[string]string{"HTTP_ADDR": ":9000", "CORS_ALLOWED_ORIGINS": "http://localhost:5173, https://app.example", "TRUSTED_PROXY": "web"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.HTTPAddr != ":9000" || !slices.Equal(cfg.AllowedOrigins, []string{"http://localhost:5173", "https://app.example"}) {
+	if cfg.HTTPAddr != ":9000" || cfg.TrustedProxy != "web" || !slices.Equal(cfg.AllowedOrigins, []string{"http://localhost:5173", "https://app.example"}) {
 		t.Errorf("config = %+v", cfg)
 	}
 }
