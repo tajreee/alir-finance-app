@@ -1,6 +1,6 @@
 # Finance App: Architecture and Build Plan
 
-Status: approved. Phase 0 is complete. Phase 1 (identity) was completed on 2026-12-23 and phase 2 (gateway) on 2026-12-24. Phase 3 (ledger) was completed on 2026-12-24 too. Phase 4 (recurring transactions) was completed on 2026-12-24. Phase 5 (budgets) was completed on 2026-12-24. Phase 6 (reports) was completed on 2026-12-24, and with it the backend. Phase 7 (frontend) is next.
+Status: approved. Phase 0 is complete. Phase 1 (identity) was completed on 2026-12-23 and phase 2 (gateway) on 2026-12-24. Phase 3 (ledger) was completed on 2026-12-24 too. Phase 4 (recurring transactions) was completed on 2026-12-24. Phase 5 (budgets) was completed on 2026-12-24. Phase 6 (reports) was completed on 2026-12-24, and with it the backend. Phase 7 (frontend) has started with a prototype, `design/finance-prototype.figcraft`. No frontend code is written before it is approved.
 
 ## 1. Goals
 
@@ -162,16 +162,17 @@ Each phase ends with something that runs.
 | 4. Recurring | Rules and a job that runs every few minutes | Running the job twice creates no duplicates |
 | 5. Budgets | Limits, usage, alerts | A new expense raises an alert (solace-5) |
 | 6. Reports | Income statement, category spending, net worth | Totals match the ledger (solace-6, solace-7) |
-| 7. Frontend | Choose a framework and build the UI | All v1 features work in the browser |
+| 7. Frontend | Prototype in FigCraft, then build it with Vue | All v1 features work in the browser |
 
 Testing: unit tests for domain rules, integration tests against a real PostgreSQL container, and contract tests against `contracts/`. From phase 3 on, each service also tests that one user cannot read another's data.
 
 ## 9. Open decisions
 
-1. **Frontend framework:** deferred to phase 7.
+1. **Prototype:** waiting for approval.
 
 ### Decided
 
+- **Frontend (2026-12-25):** Vue, in English, designed for a computer first.
 - **Budget month (2026-12-24):** starts on the 1st, not on payday.
 - **Database access in `budget-service` (2026-12-24):** pgx, like `user-service`.
 - **Currency (2026-12-24):** rupiah only. Every user keeps one currency, and v1 has no second one for dollars.

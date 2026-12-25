@@ -21,3 +21,6 @@ build/
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Exported from the prototype in FigCraft
+/design/*.pdf
