@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { Calendar, Pencil } from '@lucide/vue'
-import { computed, nextTick, reactive, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, onWatcherCleanup, reactive, ref, useTemplateRef, watch } from 'vue'
 
+import { type Budget, listBudgets } from '@/api/budgets'
 import { ApiError } from '@/api/client'
 import { type Category, createTransaction, deleteTransaction, replaceTransaction, type Transaction, type TransactionDetails } from '@/api/ledger'
 import AmountInput from '@/components/AmountInput.vue'
@@ -12,10 +13,11 @@ import FormField from '@/components/FormField.vue'
 import LookBadge from '@/components/LookBadge.vue'
 import ModalDialog from '@/components/ModalDialog.vue'
 import NotePaper from '@/components/NotePaper.vue'
-import { today } from '@/dates'
+import { monthOf, today } from '@/dates'
 import { required, useForm } from '@/form'
 import { ACCOUNT_TYPES, categoryLook, TRANSFER } from '@/looks'
 import { rupiah, toSen, toText } from '@/money'
+import { effect } from '@/overview'
 import { useLedger } from '@/stores/ledger'
 import { useSession } from '@/stores/session'
 
@@ -123,13 +125,35 @@ function explain(error: unknown): unknown {
 const after = computed(() => {
   const account = ledger.account(values.accountId)
   if (!account || !toSen(values.amount)) return null
-  const balance = account.balance - (old ? effect(old, account.id) : 0) + effect(details(), account.id)
+  const own = new Set([account.id])
+  const balance = account.balance - (old ? effect(old, own) : 0) + effect(details(), own)
   return `${account.name} after this: ${rupiah(balance)}`
 })
-function effect(t: TransactionDetails, accountId: string): number {
-  if (t.type === 'INCOME') return t.accountId === accountId ? t.amount : 0
-  return (t.toAccountId === accountId ? t.amount : 0) - (t.accountId === accountId ? t.amount : 0)
-}
+
+const budgets = ref<Budget[]>([])
+watch(
+  [() => monthOf(values.date), () => ledger.changes],
+  async ([month, changes], [, before]) => {
+    let outdated = false
+    onWatcherCleanup(() => (outdated = true))
+    // After "Save and add another", budget-service needs a moment to hear about the last entry.
+    if (before !== undefined && changes !== before) await new Promise((resolve) => setTimeout(resolve, 1000))
+    if (outdated || !month) return
+    const found = await listBudgets(month).catch(() => []) // the form works without limits
+    if (!outdated) budgets.value = found
+  },
+  { immediate: true },
+)
+/** How much of the limit is used after this, if the category has one. */
+const limit = computed(() => {
+  const budget = values.type === 'EXPENSE' && budgets.value.find((b) => b.categoryId === values.categoryId)
+  if (!budget || !toSen(values.amount)) return null
+  const counted = old?.categoryId === budget.categoryId && monthOf(old.date) === monthOf(values.date) ? old.amount : 0
+  const spent = budget.spent - counted + toSen(values.amount)
+  const percent = Math.floor((spent / budget.limit) * 100)
+  const left = budget.limit - spent
+  return { percent, text: `${percent}% of your limit. ${left < 0 ? `${rupiah(-left)} over it` : `${rupiah(left)} left`} after this.` }
+})
 
 const asking = ref<'' | 'discard' | 'delete'>('')
 function close(forced: boolean) {
@@ -172,7 +196,8 @@ async function remove() {
         <span class="category"><span class="icon"><component :is="look.icon" :size="20" aria-hidden="true" /></span>{{ transfer ? 'Transfer' : (category?.name ?? 'No category yet') }}</span>
         <label class="visually-hidden" for="amount">Amount in rupiah</label>
         <span class="amount"><span aria-hidden="true">Rp</span><AmountInput id="amount" ref="amount" v-model="values.amount" name="amount" placeholder="0" autofocus :class="{ long: values.amount.length > 11 }" :aria-invalid="!!errors.amount" aria-describedby="amount-text" @input="errors.amount = ''" /></span>
-        <span id="amount-text" class="text">{{ errors.amount || after }}</span>
+        <span v-if="limit && !errors.amount" class="limit" aria-hidden="true"><i :style="{ width: `${Math.min(100, limit.percent)}%` }" /></span>
+        <span id="amount-text" class="text">{{ errors.amount || limit?.text || after }}</span>
       </NotePaper>
 
       <fieldset v-if="!transfer" class="categories" role="radiogroup" :aria-invalid="!!errors.categoryId" aria-describedby="category-error">
@@ -327,6 +352,18 @@ label:has(:focus-visible) {
   font-size: 0.8125rem;
   line-height: 20px;
   font-weight: 600;
+}
+.limit {
+  height: 6px;
+  margin-bottom: 8px;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 25%);
+}
+.limit i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: #fff;
 }
 .categories {
   position: relative;

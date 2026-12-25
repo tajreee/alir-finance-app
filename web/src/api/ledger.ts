@@ -9,7 +9,9 @@ export type AccountType = Schemas['AccountType']
 export type Category = Schemas['Category']
 export type Transaction = Schemas['Transaction']
 export type TransactionDetails = Schemas['TransactionDetails']
+export type RecurringRule = Schemas['RecurringRule']
 export type NetWorth = reports['schemas']['NetWorth']
+export type IncomeStatement = reports['schemas']['IncomeStatement']
 
 const PAGE = 100 // the most that the ledger sends at once
 
@@ -22,12 +24,16 @@ export const replaceTransaction = (id: string, body: TransactionDetails) => requ
 export const deleteTransaction = (id: string) => request<void>('DELETE', `/transactions/${id}`)
 export const netWorth = (from: string, to: string) => request<NetWorth[]>('GET', `/reports/net-worth?from=${from}&to=${to}`)
 
-/** All transactions of a month, newest first. */
-export async function listTransactions(month: string): Promise<Transaction[]> {
+export const incomeStatement = (from: string, to: string) => request<IncomeStatement>('GET', `/reports/income-statement?from=${from}&to=${to}`)
+export const listRules = () => request<RecurringRule[]>('GET', '/recurring-rules')
+
+/** All transactions of a month, newest first. With `andLater`, also everything after it. */
+export async function listTransactions(month: string, andLater = false): Promise<Transaction[]> {
+  const dates = `from=${month}-01${andLater ? '' : `&to=${lastDay(month)}`}`
   // By id, because a transaction that is added in the meantime moves the others to the next page.
   const found = new Map<string, Transaction>()
   for (let page = 0; ; page++) {
-    const { items, total } = await request<Schemas['TransactionPage']>('GET', `/transactions?from=${month}-01&to=${lastDay(month)}&page=${page}&size=${PAGE}`)
+    const { items, total } = await request<Schemas['TransactionPage']>('GET', `/transactions?${dates}&page=${page}&size=${PAGE}`)
     for (const item of items) found.set(item.id, item)
     if (items.length < PAGE || (page + 1) * PAGE >= total) return [...found.values()]
   }

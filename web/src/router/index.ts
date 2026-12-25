@@ -27,7 +27,7 @@ export function newRouter(history: RouterHistory) {
           { path: '', name: 'overview', component: () => import('@/views/OverviewView.vue'), meta: { title: 'Overview' } },
           { path: 'transactions', name: 'transactions', component: () => import('@/views/TransactionsView.vue'), meta: { title: 'Transactions' } },
           { path: 'accounts', name: 'accounts', component: () => import('@/views/AccountsView.vue'), meta: { title: 'Accounts' } },
-          { path: 'budgets', name: 'budgets', component: soon, meta: { title: 'Budgets', step: 3 } },
+          { path: 'budgets', name: 'budgets', component: () => import('@/views/BudgetsView.vue'), meta: { title: 'Budgets' } },
           { path: 'reports', name: 'reports', component: soon, meta: { title: 'Reports', step: 4 } },
           { path: 'recurring', name: 'recurring', component: soon, meta: { title: 'Recurring', step: 4 } },
           { path: 'settings', name: 'settings', component: () => import('@/views/SettingsView.vue'), meta: { title: 'Settings' } },

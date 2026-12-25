@@ -3,8 +3,11 @@ import { onWatcherCleanup, type Ref, ref, watch } from 'vue'
 import { listTransactions, type Transaction } from '@/api/ledger'
 import { useLedger } from '@/stores/ledger'
 
-/** The transactions of a month. Loads them again when the month changes or something was saved. */
-export function useTransactions(month: Ref<string>) {
+/**
+ * The transactions of a month. Loads them again when the month changes or something was saved.
+ * With `andLater`, also everything after it.
+ */
+export function useTransactions(month: Ref<string>, andLater = false) {
   const ledger = useLedger()
   const transactions = ref<Transaction[]>([])
   const state = ref<'loading' | 'ready' | 'failed'>('loading')
@@ -21,7 +24,7 @@ export function useTransactions(month: Ref<string>) {
         state.value = 'loading'
       }
       try {
-        const found = await listTransactions(wanted)
+        const found = await listTransactions(wanted, andLater)
         if (outdated) return
         transactions.value = found
         shown = wanted

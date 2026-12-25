@@ -32,6 +32,10 @@ async function open(path: string, answers: Parameters<typeof server>[0] = {}) {
     'GET /categories': { body: CATEGORIES },
     [LIST]: { body: { items: ITEMS, total: ITEMS.length } },
     'GET /reports/net-worth?from=2026-01&to=2026-12': { body: [{ month: '2026-11', assets: 0, liabilities: 0, netWorth: 5_000_000 }, { month: '2026-12', assets: 0, liabilities: 0, netWorth: 7_100_000 }] },
+    'GET /budgets?month=2026-12': { body: [] },
+    'GET /budget-alerts?unread=true': { body: [] },
+    'GET /recurring-rules': { body: [] },
+    'GET /transactions?from=2026-12-01&page=0&size=100': { body: { items: ITEMS, total: ITEMS.length } },
     ...answers,
   })
   const pinia = createPinia()
@@ -57,6 +61,165 @@ async function open(path: string, answers: Parameters<typeof server>[0] = {}) {
   const text = (selector: string) => plain(page.get(selector).text())
   return { page, press, sent, text, router }
 }
+
+const budget = (values = {}) => ({ categoryId: 'food', categoryName: 'Food', limit: 50_000_000, spent: 37_700_000, percent: 75, ...values })
+const BUDGETS = 'GET /budgets?month=2026-12'
+
+describe('overview', () => {
+  it('shows what can be spent today, and the numbers of the month', async () => {
+    const later = transaction({ id: 'later', date: '2026-12-28', amount: 1_000_000 })
+    const { page, text } = await open('/', { 'GET /transactions?from=2026-12-01&page=0&size=100': { body: { items: [later, ...ITEMS], total: 5 } } })
+    expect(text('h1')).toBe('Good afternoon, Ana')
+    expect(text('.available')).toBe('Rp 110.000') // the ledger already counts the Rp 10.000 of the 28th
+    expect(page.findAll('.hero dd').map((d) => plain(d.text()))).toEqual(['Rp 9.000.000', 'Rp 387.000', 'Rp 8.613.000'])
+    expect(text('.from')).toContain('You still owe Rp 30.000.')
+    expect(text('.planned')).toContain('LunchIn 3 days')
+  })
+
+  it('leaves out the accounts that the user does not want to count', async () => {
+    const { page, text } = await open('/', { 'GET /accounts': { body: [...ACCOUNTS, { ...ACCOUNTS[0], id: 'savings', name: 'Savings', balance: 500_000_000 }] } })
+    expect(text('.available')).toBe('Rp 5.100.000')
+    expect(page.findAll('.choice').map((c) => plain(c.text()))).toEqual(['BCARp 100.000', 'SavingsRp 5.000.000']) // no card, nothing archived
+    await page.findAll('.choice input')[1]!.setValue(false)
+    expect(text('.available')).toBe('Rp 100.000')
+    expect(localStorage.getItem('alir.not-to-spend')).toBe('savings')
+    await page.findAll('.choice input')[1]!.setValue(true)
+    expect(localStorage.getItem('alir.not-to-spend')).toBeNull()
+  })
+
+  it('leads from a category to its transactions', async () => {
+    const { page } = await open('/', { [BUDGETS]: { body: [budget()] } })
+    expect(page.get('.tile a').attributes('href')).toBe('/transactions?month=2026-12&category=food')
+    expect(plain(page.get('.tile a').attributes('title')!)).toBe('Food: Rp 377.000, 75% of Rp 500.000')
+  })
+
+  it('says what needs attention', async () => {
+    const rule = { id: 'gym', type: 'EXPENSE', accountId: 'old', toAccountId: null, categoryId: 'food', amount: 1, description: 'Gym', frequency: 'MONTHLY', startDate: '2026-01-28', endDate: null, nextDate: null, paused: true, pausedReason: 'accountId is archived', createdAt: '' }
+    const { page } = await open('/', { [BUDGETS]: { body: [budget({ limit: 40_000_000, percent: 94 }), budget({ categoryId: 'pets', categoryName: 'Pets', limit: 100, spent: 0, percent: 0 })] }, 'GET /recurring-rules': { body: [rule, { ...rule, id: 'mine', pausedReason: null }] } })
+    expect(page.findAll('main .problem').map((c) => plain(c.text()))).toEqual(['Rp 23.000 left for 6 daysFood has used 94%', 'Gym is pausedSomething it needs was archived'])
+  })
+
+  it('works without budgets, rules and reports', async () => {
+    const down = { status: 502, body: {} }
+    const { text } = await open('/', { [BUDGETS]: down, 'GET /recurring-rules': down, 'GET /budget-alerts?unread=true': down })
+    expect(text('.available')).toBe('Rp 100.000')
+  })
+
+  it('shows how an earlier month ended', async () => {
+    const november = transaction({ id: 'november', date: '2026-11-10', amount: 1_000_000 })
+    const { page, text } = await open('/?month=2026-11', { 'GET /transactions?from=2026-11-01&page=0&size=100': { body: { items: [...ITEMS, november], total: 5 } }, 'GET /budgets?month=2026-11': { body: [] } })
+    expect(text('.hero h2')).toBe('What you had at the end of November 2026')
+    // 100.000 now, without December's + 9.000.000 - 50.000 - 200.000
+    expect(text('.available')).toBe('−Rp 8.650.000')
+    expect(page.find('main .problem').exists()).toBe(false)
+    expect(page.findAll('.latest .row strong').map((r) => r.text())).toEqual(['Lunch'])
+  })
+
+  it('does not open a month in the future', async () => {
+    const { page } = await open('/?month=2027-03')
+    expect(page.text()).toContain('Available to spend')
+    expect(page.get('[aria-label="Go to January 2027"]').attributes('disabled')).toBeDefined()
+  })
+
+  it('helps on the first day', async () => {
+    const { page, press, sent } = await open('/', { 'GET /accounts': { body: [] }, 'POST /accounts': { status: 201, body: ACCOUNTS[0] } })
+    expect(page.text()).toContain('Where is your money now?')
+    await page.get('#name').setValue('BCA')
+    await page.get('#openingBalance').setValue('12500000')
+    await press('Add account')
+    expect(sent('POST /accounts')[0]!.body).toEqual({ name: 'BCA', type: 'BANK', openingBalance: 1_250_000_000 })
+    expect(sent('GET /accounts').length).toBeGreaterThan(1)
+  })
+})
+
+describe('budgets', () => {
+  const alert = { id: 'a1', categoryId: 'food', categoryName: 'Food', month: '2026-12', threshold: 80, limit: 50_000_000, spent: 40_000_000, createdAt: '', read: false }
+
+  it('shows what is left', async () => {
+    const { page, text } = await open('/budgets', { [BUDGETS]: { body: [budget()] } })
+    expect(text('.hero .left')).toBe('Rp 123.000')
+    expect(text('.list .right')).toBe('Rp 123.000 leftRp 20.000 a day for 6 days')
+    expect(text('.forecast')).toBe('Food93%')
+    expect(page.find('.without').exists()).toBe(false) // Pets is archived
+  })
+
+  it('asks again until budget-service has heard about the last payment', async () => {
+    const { text, sent } = await open('/budgets', { [BUDGETS]: [{ body: [budget({ spent: 0, percent: 0 })] }, { body: [budget()] }] })
+    expect(text('.list .top p')).toBe('Rp 0 of Rp 500.000')
+    await vi.waitFor(() => expect(text('.list .top p')).toBe('Rp 377.000 of Rp 500.000'), 3000)
+    expect(sent(BUDGETS)).toHaveLength(2)
+  })
+
+  it('sets the first limit', async () => {
+    const { page, press, sent, text } = await open('/budgets', { 'PUT /budgets/food': { status: 204 } })
+    expect(text('.empty h2')).toBe('Set your first limit')
+    await press('Set a limit for Food')
+    expect(text('dialog .category')).toBe('FoodYou spent Rp 377.000 in December.')
+    await press('Save limit')
+    expect(text('#limit-error')).toBe('Enter an amount above Rp 0.')
+    await page.get('#limit').setValue('300000')
+    expect(text('dialog .category')).toBe('FoodYou are already Rp 77.000 over this in December.')
+    await press('Save limit')
+    expect(sent('PUT /budgets/food')[0]!.body).toEqual({ limit: 30_000_000 })
+    expect(sent(BUDGETS)).toHaveLength(2)
+    expect(page.find('dialog').exists()).toBe(false)
+  })
+
+  it('removes a limit after a question', async () => {
+    const { press, sent } = await open('/budgets', { [BUDGETS]: { body: [budget()] }, 'DELETE /budgets/food': { status: 204 } })
+    await press('Change the limit for Food')
+    await press('Remove')
+    expect(sent('DELETE /budgets/food')).toEqual([])
+    await press('Remove limit')
+    expect(sent('DELETE /budgets/food')).toHaveLength(1)
+  })
+
+  it('shows alerts in the menu until they are confirmed', async () => {
+    const { page, press, sent, text } = await open('/budgets', { 'GET /budget-alerts?unread=true': { body: [alert] }, 'POST /budget-alerts/a1/read': [{ status: 502, body: { detail: 'No answer.' } }, { status: 204 }] })
+    await vi.waitFor(() => expect(page.get('nav b').attributes('aria-label')).toBe('1 new alert'))
+    expect(text('.alerts li span')).toBe('Food used 80% of its limit in December: Rp 400.000 of Rp 500.000.')
+    await press('Got it: Food, 80%')
+    expect(text('.alerts [role=alert]')).toBe('No answer.')
+    await press('Got it: Food, 80%')
+    expect(sent('POST /budget-alerts/a1/read')).toHaveLength(2)
+    expect(page.find('nav b').exists()).toBe(false)
+  })
+
+  it('says nothing about days in a month that is over', async () => {
+    const { page, text } = await open('/budgets?month=2026-11', { 'GET /transactions?from=2026-11-01&to=2026-11-30&page=0&size=100': { body: { items: [], total: 0 } }, 'GET /budgets?month=2026-11': { body: [budget({ spent: 0, percent: 0 })] } })
+    expect(text('.list .right')).toBe('Rp 500.000 left0% used')
+    expect(page.find('.forecast').exists()).toBe(false)
+  })
+})
+
+describe('the key N', () => {
+  const type = async (target: EventTarget, values = {}) => {
+    target.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', bubbles: true, ...values }))
+    await flushPromises()
+  }
+
+  it('starts a transaction, but not while someone types', async () => {
+    const { page } = await open('/transactions')
+    await type(page.get('.filter select').element)
+    await type(document.body, { ctrlKey: true })
+    expect(page.find('dialog').exists()).toBe(false)
+    await type(document.body)
+    expect(page.findAll('dialog')).toHaveLength(1)
+    await type(document.body)
+    expect(page.findAll('dialog')).toHaveLength(1)
+  })
+
+  it('can be turned off', async () => {
+    const { page, router } = await open('/settings')
+    await page.get('.check input').setValue(false)
+    await type(document.body)
+    expect(page.find('dialog').exists()).toBe(false)
+    await page.get('.check input').setValue(true)
+    await type(document.body)
+    expect(page.find('dialog').exists()).toBe(true)
+    expect(router.currentRoute.value.name).toBe('settings')
+  })
+})
 
 describe('new transaction', () => {
   const recorded = { status: 201, body: transaction() }
@@ -88,6 +251,17 @@ describe('new transaction', () => {
     expect(page.findAll('input[name=category]').map((o) => o.attributes('value'))).toEqual(['food'])
     await choose('type', 'INCOME')
     expect(page.findAll('input[name=category]').map((o) => o.attributes('value'))).toEqual(['salary'])
+  })
+
+  it('shows how much of the limit is left', async () => {
+    const { page, choose, text } = await start({ [BUDGETS]: { body: [budget()] } })
+    await page.get('#amount').setValue('100000')
+    await choose('category', 'food')
+    expect(text('#amount-text')).toBe('95% of your limit. Rp 23.000 left after this.')
+    await page.get('#amount').setValue('200000')
+    expect(text('#amount-text')).toBe('115% of your limit. Rp 77.000 over it after this.')
+    await choose('type', 'INCOME')
+    expect(text('#amount-text')).toBe('BCA after this: Rp 300.000')
   })
 
   it('explains what is missing', async () => {
@@ -184,6 +358,7 @@ describe('existing transaction', () => {
   async function start(row: number, answers: Parameters<typeof server>[0] = {}) {
     const opened = await open('/transactions', answers)
     await opened.page.findAll('.row')[row]!.trigger('click')
+    await flushPromises()
     return opened
   }
 
@@ -194,6 +369,11 @@ describe('existing transaction', () => {
     expect(text('#amount-text')).toBe('BCA after this: Rp 90.000')
     await press('Save changes')
     expect(sent('PUT /transactions/lunch')[0]!.body).toMatchObject({ amount: 6_000_000, categoryId: 'food', description: 'Lunch' })
+  })
+
+  it('counts the old amount only once for the limit', async () => {
+    const { text } = await start(0, { [BUDGETS]: { body: [budget()] } })
+    expect(text('#amount-text')).toBe('75% of your limit. Rp 123.000 left after this.')
   })
 
   it('deletes it only after a question', async () => {

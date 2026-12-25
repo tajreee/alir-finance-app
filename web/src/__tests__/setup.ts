@@ -14,3 +14,12 @@ HTMLDialogElement.prototype.showModal = function () {
 HTMLDialogElement.prototype.close = function () {
   this.open = false
 }
+HTMLElement.prototype.hidePopover = () => {}
+// jsdom does not calculate a layout, so every element is as large as the tiles on the overview.
+vi.stubGlobal('ResizeObserver', class {
+  constructor(private tell: (entries: unknown[]) => void) {}
+  observe() {
+    this.tell([{ contentRect: { width: 704, height: 288 } }])
+  }
+  disconnect() {}
+})

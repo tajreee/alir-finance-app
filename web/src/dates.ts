@@ -50,3 +50,11 @@ export function dayTitle(date: string, now: string): string {
 
 const utc = (date: string) => new Date(`${date}T00:00:00Z`)
 const format = (date: string, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-GB', { ...options, timeZone: 'UTC' }).format(utc(date))
+
+/** "morning", "afternoon" or "evening", where the user is. */
+export function partOfDay(timezone: string): string {
+  const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: timezone, hour: '2-digit', hourCycle: 'h23' }).format(new Date()))
+  return hour >= 4 && hour < 12 ? 'morning' : hour >= 12 && hour < 18 ? 'afternoon' : 'evening'
+}
+
+export const daysBetween = (from: string, to: string) => Math.round((utc(to).getTime() - utc(from).getTime()) / 86_400_000)

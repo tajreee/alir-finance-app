@@ -6,6 +6,9 @@ apis:
   ledger-service:
     root: ../contracts/openapi/ledger-service.v1.yaml
     x-openapi-ts: { output: src/api/ledger-service.d.ts }
+  budget-service:
+    root: ../contracts/openapi/budget-service.v1.yaml
+    x-openapi-ts: { output: src/api/budget-service.d.ts }
   report-service:
     root: ../contracts/openapi/report-service.v1.yaml
     x-openapi-ts: { output: src/api/report-service.d.ts }

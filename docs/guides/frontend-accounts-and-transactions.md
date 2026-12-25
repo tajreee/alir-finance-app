@@ -84,6 +84,6 @@ You register in `user-service`, but the ledger only hears about you through Sola
 
 ## Not done yet
 
-- The bar with your limit in the form needs budgets, which come in step 3. "Repeat every month" comes in step 4.
+- "Repeat every month" in the form comes in step 4.
 - The ledger does not store colours or icons. The app knows them by the name of the category, so a renamed category gets a different one.
 - An opening balance has no date. So the chart shows it in all earlier months too.

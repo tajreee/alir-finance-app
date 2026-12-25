@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ChartColumn, Gauge, LayoutDashboard, List, LogOut, Repeat, Settings, Wallet } from '@lucide/vue'
-import { ref, useTemplateRef, watch } from 'vue'
+import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
 
 import { ApiError } from '@/api/client'
@@ -9,8 +9,12 @@ import BaseButton from '@/components/BaseButton.vue'
 import ErrorMessage from '@/components/ErrorMessage.vue'
 import NotePaper from '@/components/NotePaper.vue'
 import ThemeButton from '@/components/ThemeButton.vue'
+import TransactionDialog from '@/components/TransactionDialog.vue'
+import { entry } from '@/entry'
 import { accountColor } from '@/looks'
 import { rupiah } from '@/money'
+import { isShortcut } from '@/shortcut'
+import { useAlerts } from '@/stores/budgets'
 import { useLedger } from '@/stores/ledger'
 import { useSession } from '@/stores/session'
 
@@ -26,6 +30,7 @@ const MENU = [
 
 const session = useSession()
 const ledger = useLedger()
+const alerts = useAlerts()
 const route = useRoute()
 const main = useTemplateRef('main')
 const problem = ref('')
@@ -36,6 +41,17 @@ watch(
   () => main.value?.focus({ preventScroll: true }),
   { flush: 'post' },
 )
+
+function press(event: KeyboardEvent) {
+  if (!isShortcut(event) || ledger.open.length === 0) return
+  event.preventDefault() // or the letter would be typed into the first field
+  entry.value = 'new'
+}
+onMounted(() => window.addEventListener('keydown', press))
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', press)
+  entry.value = undefined // the next user must not see it
+})
 
 async function logout() {
   problem.value = ''
@@ -56,6 +72,7 @@ async function logout() {
       <nav aria-label="Main menu">
         <RouterLink v-for="item in MENU" :key="item.name" :to="{ name: item.name }" :title="item.label">
           <component :is="item.icon" :size="20" aria-hidden="true" /><span>{{ item.label }}</span>
+          <b v-if="item.name === 'budgets' && alerts.unread.length" :aria-label="`${alerts.unread.length} new ${alerts.unread.length === 1 ? 'alert' : 'alerts'}`">{{ alerts.unread.length }}</b>
         </RouterLink>
       </nav>
       <section v-if="ledger.open.length" class="accounts" aria-labelledby="side-accounts">
@@ -79,6 +96,7 @@ async function logout() {
       </div>
       <RouterView />
     </main>
+    <TransactionDialog v-if="entry" :key="entry === 'new' ? 'new' : entry.id" :transaction="entry === 'new' ? undefined : entry" @close="entry = undefined" />
   </div>
 </template>
 
@@ -127,6 +145,21 @@ nav a {
   color: var(--ink-2);
   text-decoration: none;
   transition: color 150ms var(--ease-out);
+}
+nav a {
+  position: relative;
+}
+nav b {
+  display: grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  margin-left: auto;
+  padding-inline: 6px;
+  border-radius: 11px;
+  background: light-dark(#b3261e, #c5453b);
+  font-size: 0.75rem;
+  color: #fff;
 }
 nav a:hover {
   color: var(--ink);
@@ -282,6 +315,14 @@ main {
   nav a[aria-current] {
     background: var(--selected);
     box-shadow: none;
+  }
+  nav b {
+    position: absolute;
+    top: 2px;
+    left: 55%;
+    min-width: 18px;
+    height: 18px;
+    padding-inline: 4px;
   }
   nav span {
     position: absolute;

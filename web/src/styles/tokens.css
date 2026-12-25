@@ -27,6 +27,7 @@
   --accent: light-dark(#14614f, #8fe3c2);
   --bad: light-dark(#b3261e, #ff9a90);
   --bad-line: light-dark(#b3261e, #e0594e);
+  --warn: light-dark(#8f5b00, #f0c987);
   --bad-surface: light-dark(#fbecea, #3a1d1b);
 
   /* Little to much spending, for the calendar. */

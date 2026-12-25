@@ -1,6 +1,6 @@
 # How the web app works
 
-This explains step 1 of phase 7: the Vue project, login and registration, the menu, and the two themes. To start the app, see [web/README.md](../../web/README.md). Step 2 has [its own guide](frontend-accounts-and-transactions.md).
+This explains step 1 of phase 7: the Vue project, login and registration, the menu, and the two themes. To start the app, see [web/README.md](../../web/README.md). The next steps have their own guides: [accounts and transactions](frontend-accounts-and-transactions.md), and [the overview and budgets](frontend-overview-and-budgets.md).
 
 ## The idea
 
@@ -123,6 +123,6 @@ Start the app, open http://localhost:5173, and press F12 for the developer tools
 
 ## Not done yet
 
-- The pages Budgets, Reports and Recurring only say in which step they come.
+- The pages Reports and Recurring only say in which step they come.
 - The app runs only with `npm run dev`. A web server with HTTPS for the built files comes later.
 - `npm audit` lists a few problems of medium severity in `@vue/test-utils`. It is only used by the tests and is not part of the app.

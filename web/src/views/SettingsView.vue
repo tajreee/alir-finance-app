@@ -2,6 +2,7 @@
 import { Monitor, Moon, Sun } from '@lucide/vue'
 import { computed } from 'vue'
 
+import { setShortcut, shortcut } from '@/shortcut'
 import { type Theme, useTheme } from '@/theme'
 
 const { chosen, computer, setTheme } = useTheme()
@@ -29,6 +30,10 @@ const choices = computed(() => [
     </div>
     <p>Automatic follows your computer, which is {{ computer }} at the moment.</p>
   </fieldset>
+  <section class="card keys">
+    <h2>Keyboard</h2>
+    <label class="check"><input type="checkbox" :checked="shortcut" @change="setShortcut(($event.target as HTMLInputElement).checked)" />Press N on any page to add a transaction</label>
+  </section>
   <p class="later">Your profile and categories come in step 4 of the frontend.</p>
 </template>
 
@@ -55,7 +60,20 @@ p {
   gap: 12px;
   margin-block: 18px;
 }
-label {
+.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  cursor: pointer;
+}
+.check input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: #17705a;
+}
+.choices label {
   display: grid;
   gap: 14px;
   padding: 12px;
@@ -63,14 +81,14 @@ label {
   background: var(--field);
   cursor: pointer;
 }
-label:hover {
+.choices label:hover {
   background: var(--selected);
 }
-label:has(:checked) {
+.choices label:has(:checked) {
   background: var(--selected);
   box-shadow: inset 0 0 0 2px var(--accent);
 }
-label:has(:focus-visible) {
+.choices label:has(:focus-visible) {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -118,7 +136,7 @@ label:has(:focus-visible) {
   .choices {
     gap: 8px;
   }
-  label {
+  .choices label {
     padding: 8px;
   }
   .label svg {
