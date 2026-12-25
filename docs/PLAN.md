@@ -1,6 +1,6 @@
 # Finance App: Architecture and Build Plan
 
-Status: approved. Phase 0 is complete. Phase 1 (identity) was completed on 2026-12-23 and phase 2 (gateway) on 2026-12-24. Phase 3 (ledger) was completed on 2026-12-24 too. Phase 4 (recurring transactions) was completed on 2026-12-24. Phase 5 (budgets) was completed on 2026-12-24. Phase 6 (reports) was completed on 2026-12-24, and with it the backend. Phase 7 (frontend) has started with a prototype, `design/finance-prototype.figcraft`. No frontend code is written before it is approved.
+Status: approved. Phase 0 is complete. Phase 1 (identity) was completed on 2026-12-23 and phase 2 (gateway) on 2026-12-24. Phase 3 (ledger) was completed on 2026-12-24 too. Phase 4 (recurring transactions) was completed on 2026-12-24. Phase 5 (budgets) was completed on 2026-12-24. Phase 6 (reports) was completed on 2026-12-24, and with it the backend. Phase 7 (frontend) has started with two prototypes in `design/`: `finance-prototype.figcraft` and the alternative `finance-prototype-b.figcraft`. No frontend code is written before one is approved.
 
 ## 1. Goals
 
