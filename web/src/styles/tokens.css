@@ -22,11 +22,19 @@
   --line: light-dark(#cbd6d1, #3a4e48);
   --field: light-dark(#f4f7f5, #1b2b27);
   --pill: light-dark(#f1f5f3, #1e302b);
+  --track: light-dark(#eaf0ed, #26382f);
   --selected: light-dark(#e7f2ed, #1e3a32);
   --accent: light-dark(#14614f, #8fe3c2);
   --bad: light-dark(#b3261e, #ff9a90);
   --bad-line: light-dark(#b3261e, #e0594e);
   --bad-surface: light-dark(#fbecea, #3a1d1b);
+
+  /* Little to much spending, for the calendar. */
+  --heat-0: light-dark(#f1f5f3, #1b2b27);
+  --heat-1: light-dark(#d3e8df, #1d463b);
+  --heat-2: light-dark(#9fd0bd, #28705c);
+  --heat-3: light-dark(#4f9f86, #4ca88c);
+  --heat-4: light-dark(#14614f, #8fe3c2);
 
   /* Dark panels look almost the same in both themes. */
   --panel: linear-gradient(light-dark(#10503f, #14594a), light-dark(#0a2e28, #0b2c26));

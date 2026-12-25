@@ -37,6 +37,25 @@ h2 {
   font-weight: 700;
 }
 
+.card {
+  padding: 20px 24px;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+/* The title of a page, with its buttons on the right. */
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 26px;
+  min-height: 44px;
+  margin: -4px 0 18px;
+}
+.page-head > .button {
+  margin-left: auto;
+}
+
 a {
   color: var(--accent);
   font-weight: 600;

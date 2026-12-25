@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { ChevronDown, Eye, EyeOff, TriangleAlert } from '@lucide/vue'
-import { computed, ref } from 'vue'
+import { type Component, computed, ref } from 'vue'
+
+import AmountInput from '@/components/AmountInput.vue'
+import { shortDate } from '@/dates'
 
 defineOptions({ inheritAttrs: false }) // attributes such as autocomplete belong to the input, not to the box
 
@@ -8,7 +11,8 @@ const props = defineProps<{
   label: string
   /** Also the id, so that password managers recognise the field. */
   name: string
-  type?: 'text' | 'email' | 'password' | 'select'
+  type?: 'text' | 'email' | 'password' | 'date' | 'amount' | 'select'
+  icon?: Component
   hint?: string
   error?: string
 }>()
@@ -20,11 +24,13 @@ const describedBy = computed(() => [props.error && `${props.name}-error`, props.
 
 <template>
   <div>
-    <div class="box" :class="{ invalid: error }">
+    <div class="box" :class="{ invalid: error, 'has-icon': icon }">
+      <component :is="icon" v-if="icon" class="icon" :size="20" aria-hidden="true" />
       <label :for="name">{{ label }}</label>
       <select v-if="type === 'select'" :id="name" v-model="value" v-bind="$attrs" :name :aria-invalid="!!error" :aria-describedby="describedBy">
         <slot />
       </select>
+      <span v-else-if="type === 'amount'" class="amount"><span aria-hidden="true">Rp</span><AmountInput :id="name" v-model="value" v-bind="$attrs" :name :aria-invalid="!!error" :aria-describedby="describedBy" /></span>
       <input
         v-else
         :id="name"
@@ -35,6 +41,8 @@ const describedBy = computed(() => [props.error && `${props.name}-error`, props.
         :aria-invalid="!!error"
         :aria-describedby="describedBy"
       />
+      <!-- The browser may write 06/05/2026, which can be May or June. So its text only shows while you type. -->
+      <span v-if="type === 'date' && value" class="date" aria-hidden="true">{{ shortDate(value) }}</span>
       <ChevronDown v-if="type === 'select'" class="chevron" :size="18" aria-hidden="true" />
       <button v-if="type === 'password'" type="button" class="show" aria-label="Show password" :aria-pressed="visible" :aria-controls="name" @click="visible = !visible">
         <component :is="visible ? EyeOff : Eye" :size="20" aria-hidden="true" />
@@ -104,6 +112,59 @@ input:autofill {
   box-shadow: inset 0 0 0 100px var(--field);
   -webkit-text-fill-color: var(--ink);
   background-clip: text;
+}
+.has-icon label,
+.has-icon input,
+.has-icon select {
+  margin-left: 30px;
+}
+.has-icon input,
+.has-icon select {
+  width: calc(100% - 30px);
+}
+.icon {
+  position: absolute;
+  top: 24px;
+  left: 16px;
+  color: var(--ink-2);
+  pointer-events: none;
+}
+input::placeholder {
+  font-weight: 400;
+  color: var(--ink-3);
+}
+.date {
+  position: absolute;
+  top: 28px;
+  left: 18px;
+  font-size: 1rem;
+  line-height: 32px;
+  font-weight: 600;
+  pointer-events: none;
+}
+.has-icon .date {
+  left: 48px;
+}
+input[type='date'] {
+  padding-right: 12px;
+}
+input[type='date']:not(:focus):has(+ .date) {
+  color: transparent;
+}
+input[type='date']:focus + .date {
+  display: none;
+}
+.amount {
+  display: flex;
+  font-size: 1rem;
+  font-weight: 600;
+}
+.amount span {
+  padding: 28px 0 8px 18px;
+  line-height: 32px;
+}
+.amount input {
+  padding-left: 6px;
 }
 .chevron {
   position: absolute;

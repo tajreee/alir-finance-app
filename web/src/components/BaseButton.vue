@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { RouterLink, type RouteLocationRaw } from 'vue-router'
 
 const props = defineProps<{
-  kind?: 'primary' | 'secondary'
+  kind?: 'primary' | 'secondary' | 'danger'
   /** Makes it a link to another page. */
   to?: RouteLocationRaw
   /** Something is being sent. The button keeps the focus, but does nothing. */
@@ -52,6 +52,13 @@ const attributes = computed(() => (props.to ? { to: props.to } : { type: 'button
 }
 .secondary:hover {
   background: var(--pill);
+}
+.danger {
+  background: light-dark(#b3261e, #c5453b);
+  color: #fff;
+}
+.danger:hover {
+  filter: brightness(1.1);
 }
 .button[aria-disabled] {
   cursor: progress;

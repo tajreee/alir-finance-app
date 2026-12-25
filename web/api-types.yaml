@@ -1,0 +1,11 @@
+# For `npm run api`: which contracts become types.
+apis:
+  user-service:
+    root: ../contracts/openapi/user-service.v1.yaml
+    x-openapi-ts: { output: src/api/user-service.d.ts }
+  ledger-service:
+    root: ../contracts/openapi/ledger-service.v1.yaml
+    x-openapi-ts: { output: src/api/ledger-service.d.ts }
+  report-service:
+    root: ../contracts/openapi/report-service.v1.yaml
+    x-openapi-ts: { output: src/api/report-service.d.ts }

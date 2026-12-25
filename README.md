@@ -80,3 +80,4 @@ foreach ($s in Get-ChildItem events\*.schema.json) {
 - [How budgets work](docs/guides/budgets.md)
 - [How reports work](docs/guides/reports.md)
 - [How the web app works](docs/guides/frontend.md)
+- [Accounts and transactions in the web app](docs/guides/frontend-accounts-and-transactions.md)

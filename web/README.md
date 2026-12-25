@@ -30,7 +30,7 @@ You need Node.js 24.15 or newer. `npm.cmd` is the same as `npm`, but also works 
 | `npm.cmd test` | Runs the tests. They need no backend. |
 | `npm.cmd run type-check` | Checks the types |
 | `npm.cmd run build` | Checks the types and builds the files for a web server in `dist/` |
-| `npm.cmd run api` | Creates the types in `src/api/user-service.d.ts` again. Run it after changing the contract. |
+| `npm.cmd run api` | Creates the types in `src/api/*-service.d.ts` again. Run it after changing a contract. |
 
 ## Settings
 

@@ -8,7 +8,7 @@
     "build": "vue-tsc --build && vite build",
     "type-check": "vue-tsc --build",
     "test": "vitest run",
-    "api": "npx -y openapi-typescript@7.13.0 ../contracts/openapi/user-service.v1.yaml -o src/api/user-service.d.ts"
+    "api": "npx -y openapi-typescript@7.13.0 --redocly api-types.yaml"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.2",

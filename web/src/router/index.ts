@@ -25,8 +25,8 @@ export function newRouter(history: RouterHistory) {
         component: () => import('@/layouts/AppLayout.vue'),
         children: [
           { path: '', name: 'overview', component: () => import('@/views/OverviewView.vue'), meta: { title: 'Overview' } },
-          { path: 'transactions', name: 'transactions', component: soon, meta: { title: 'Transactions', step: 2 } },
-          { path: 'accounts', name: 'accounts', component: soon, meta: { title: 'Accounts', step: 2 } },
+          { path: 'transactions', name: 'transactions', component: () => import('@/views/TransactionsView.vue'), meta: { title: 'Transactions' } },
+          { path: 'accounts', name: 'accounts', component: () => import('@/views/AccountsView.vue'), meta: { title: 'Accounts' } },
           { path: 'budgets', name: 'budgets', component: soon, meta: { title: 'Budgets', step: 3 } },
           { path: 'reports', name: 'reports', component: soon, meta: { title: 'Reports', step: 4 } },
           { path: 'recurring', name: 'recurring', component: soon, meta: { title: 'Recurring', step: 4 } },

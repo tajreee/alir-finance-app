@@ -1,6 +1,6 @@
 # Finance App: Architecture and Build Plan
 
-Status: approved. Phase 0 is complete. Phase 1 (identity) was completed on 2026-12-23 and phase 2 (gateway) on 2026-12-24. Phase 3 (ledger) was completed on 2026-12-24 too. Phase 4 (recurring transactions) was completed on 2026-12-24. Phase 5 (budgets) was completed on 2026-12-24. Phase 6 (reports) was completed on 2026-12-24, and with it the backend. Phase 7 (frontend) is in progress: the [design](../design/README.md) was approved on 2026-12-25, and step 1 (project, login, menu, themes) is done. Next are step 2 (accounts and transactions), step 3 (overview and budgets) and step 4 (reports, recurring and settings).
+Status: approved. Phase 0 is complete. Phase 1 (identity) was completed on 2026-12-23 and phase 2 (gateway) on 2026-12-24. Phase 3 (ledger) was completed on 2026-12-24 too. Phase 4 (recurring transactions) was completed on 2026-12-24. Phase 5 (budgets) was completed on 2026-12-24. Phase 6 (reports) was completed on 2026-12-24, and with it the backend. Phase 7 (frontend) is in progress: the [design](../design/README.md) was approved on 2026-12-25, step 1 (project, login, menu, themes) and step 2 (accounts and transactions) are done. Next are step 3 (overview and budgets) and step 4 (reports, recurring and settings).
 
 ## 1. Goals
 

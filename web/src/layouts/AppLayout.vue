@@ -5,8 +5,13 @@ import { RouterLink, RouterView, useRoute } from 'vue-router'
 
 import { ApiError } from '@/api/client'
 import BrandMark from '@/components/BrandMark.vue'
+import BaseButton from '@/components/BaseButton.vue'
 import ErrorMessage from '@/components/ErrorMessage.vue'
+import NotePaper from '@/components/NotePaper.vue'
 import ThemeButton from '@/components/ThemeButton.vue'
+import { accountColor } from '@/looks'
+import { rupiah } from '@/money'
+import { useLedger } from '@/stores/ledger'
 import { useSession } from '@/stores/session'
 
 const MENU = [
@@ -20,6 +25,7 @@ const MENU = [
 ]
 
 const session = useSession()
+const ledger = useLedger()
 const route = useRoute()
 const main = useTemplateRef('main')
 const problem = ref('')
@@ -52,6 +58,13 @@ async function logout() {
           <component :is="item.icon" :size="20" aria-hidden="true" /><span>{{ item.label }}</span>
         </RouterLink>
       </nav>
+      <section v-if="ledger.open.length" class="accounts" aria-labelledby="side-accounts">
+        <h2 id="side-accounts">Accounts</h2>
+        <RouterLink v-for="account in ledger.open" :key="account.id" :to="{ name: 'accounts' }" aria-current-value="false">
+          <NotePaper tiny :color="accountColor(account, ledger.accounts)" /><span><strong>{{ account.name }}</strong>{{ rupiah(account.balance) }}</span>
+        </RouterLink>
+        <p>Net worth<strong>{{ rupiah(ledger.netWorth) }}</strong></p>
+      </section>
       <div class="user">
         <ErrorMessage class="problem" :message="problem" />
         <span class="avatar" aria-hidden="true">{{ [...(session.user?.displayName ?? '')][0]?.toUpperCase() }}</span>
@@ -60,7 +73,12 @@ async function logout() {
         <button type="button" class="logout" aria-label="Log out" title="Log out" @click="logout"><LogOut :size="20" aria-hidden="true" /></button>
       </div>
     </aside>
-    <main id="content" ref="main" tabindex="-1"><RouterView /></main>
+    <main id="content" ref="main" tabindex="-1">
+      <div v-if="ledger.state === 'failed' && ledger.accounts.length" class="old" role="status">
+        <span>Saved, but your balances here may be old.</span><BaseButton kind="secondary" @click="ledger.load">Load again</BaseButton>
+      </div>
+      <RouterView />
+    </main>
   </div>
 </template>
 
@@ -121,6 +139,64 @@ nav a[aria-current] {
 nav a[aria-current] svg {
   color: var(--accent);
   stroke-width: 2.25;
+}
+.accounts {
+  margin-top: 28px;
+  font-size: 0.8125rem;
+}
+.accounts h2,
+.accounts p {
+  padding-inline: 14px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+.accounts a {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 50px;
+  padding-inline: 13px;
+  border-radius: var(--radius-control);
+  font-weight: 400;
+  text-decoration: none;
+  color: var(--ink-2);
+}
+.accounts a:hover {
+  background: var(--pill);
+}
+.accounts a span {
+  min-width: 0;
+}
+.accounts strong {
+  display: block;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+}
+.accounts p {
+  margin: 8px 14px 0;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--line);
+}
+.accounts p strong {
+  font-size: 1.0625rem;
+  line-height: 1.45;
+  font-weight: 700;
+}
+.old {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+  padding: 10px 10px 10px 20px;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
 }
 .user {
   display: flex;
@@ -213,6 +289,9 @@ main {
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
+  }
+  .accounts {
+    display: none;
   }
   .user {
     justify-content: end;

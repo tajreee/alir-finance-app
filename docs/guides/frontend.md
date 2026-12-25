@@ -1,6 +1,6 @@
 # How the web app works
 
-This explains step 1 of phase 7: the Vue project, login and registration, the menu, and the two themes. To start the app, see [web/README.md](../../web/README.md).
+This explains step 1 of phase 7: the Vue project, login and registration, the menu, and the two themes. To start the app, see [web/README.md](../../web/README.md). Step 2 has [its own guide](frontend-accounts-and-transactions.md).
 
 ## The idea
 
@@ -54,7 +54,7 @@ When `count` changes, Vue updates the page by itself. You never write "find the 
 | `components/` | Parts that several pages use, such as `FormField` and `BaseButton` |
 | `stores/session.ts` | Who is logged in. A "store" (from the library Pinia) is a value that all pages share. |
 | `api/client.ts` | Sends requests to the gateway. All pages use it. |
-| `api/user-service.d.ts` | Types made from the contract. Do not edit it. |
+| `api/*-service.d.ts` | Types made from the contracts. Do not edit them. |
 | `form.ts` | Checks a form, sends it once, and shows what went wrong |
 | `theme.ts`, `styles/tokens.css` | Light, dark and automatic |
 | `guilloche.ts` | Calculates the banknote patterns |
@@ -123,6 +123,6 @@ Start the app, open http://localhost:5173, and press F12 for the developer tools
 
 ## Not done yet
 
-- The pages Transactions, Accounts, Budgets, Reports and Recurring only say in which step they come.
+- The pages Budgets, Reports and Recurring only say in which step they come.
 - The app runs only with `npm run dev`. A web server with HTTPS for the built files comes later.
 - `npm audit` lists a few problems of medium severity in `@vue/test-utils`. It is only used by the tests and is not part of the app.

@@ -32,6 +32,8 @@ interface Options {
   body?: unknown
   /** False for requests that need no login. */
   auth?: boolean
+  /** The server carries out requests with the same key only once, so repeating one is safe. */
+  idempotencyKey?: string
 }
 
 let token: { value: string; expiresAt: number } | null = null
@@ -52,16 +54,16 @@ export async function login(email: string, password: string) {
 }
 
 /** Sends a request and returns the answer. Throws an ApiError if anything goes wrong. */
-export async function request<T>(method: string, path: string, { body, auth = true }: Options = {}): Promise<T> {
+export async function request<T>(method: string, path: string, { body, auth = true, idempotencyKey }: Options = {}): Promise<T> {
   if (!auth) return send<T>(method, path, body)
   if (!token || Date.now() > token.expiresAt - EARLY) await refreshOrEnd()
   try {
-    return await send<T>(method, path, body, token!.value)
+    return await send<T>(method, path, body, token!.value, idempotencyKey)
   } catch (error) {
     if (!(error instanceof ApiError) || error.status !== 401) throw error
     // Refused before anything was done, so sending it again is safe.
     await refreshOrEnd()
-    return send<T>(method, path, body, token!.value)
+    return send<T>(method, path, body, token!.value, idempotencyKey)
   }
 }
 
@@ -99,10 +101,11 @@ function remember(answer: AccessToken) {
   token = { value: answer.accessToken, expiresAt: Date.now() + answer.expiresIn * 1000 }
 }
 
-async function send<T>(method: string, path: string, body?: unknown, accessToken?: string): Promise<T> {
+async function send<T>(method: string, path: string, body?: unknown, accessToken?: string, idempotencyKey?: string): Promise<T> {
   const headers = new Headers()
   if (body !== undefined) headers.set('Content-Type', 'application/json')
   if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`)
+  if (idempotencyKey) headers.set('Idempotency-Key', idempotencyKey)
   let response: Response
   try {
     response = await fetch(`/api/v1${path}`, {
