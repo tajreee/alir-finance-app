@@ -1,6 +1,6 @@
 # Finance App: Architecture and Build Plan
 
-Status: approved. Phase 0 is complete. Phase 1 (identity) was completed on 2026-12-23 and phase 2 (gateway) on 2026-12-24. Phase 3 (ledger) was completed on 2026-12-24 too. Phase 4 (recurring transactions) was completed on 2026-12-24. Phase 5 (budgets) was completed on 2026-12-24. Phase 6 (reports) was completed on 2026-12-24, and with it the backend. Phase 7 (frontend) has started with a prototype, described in [design](../design/README.md). No frontend code is written before it is approved.
+Status: approved. Phase 0 is complete. Phase 1 (identity) was completed on 2026-12-23 and phase 2 (gateway) on 2026-12-24. Phase 3 (ledger) was completed on 2026-12-24 too. Phase 4 (recurring transactions) was completed on 2026-12-24. Phase 5 (budgets) was completed on 2026-12-24. Phase 6 (reports) was completed on 2026-12-24, and with it the backend. Phase 7 (frontend) is in progress: the [design](../design/README.md) was approved on 2026-12-25, and step 1 (project, login, menu, themes) is done. Next are step 2 (accounts and transactions), step 3 (overview and budgets) and step 4 (reports, recurring and settings).
 
 ## 1. Goals
 
@@ -93,7 +93,7 @@ Each queue has a maximum redelivery count and a dead message queue.
 - Passwords are hashed with Argon2id.
 - Access tokens are short-lived RS256 JWTs. Refresh tokens rotate and are stored hashed. Using one twice ends the session.
 - The gateway limits requests per IP address. Login, registration, and token refresh have stricter limits in `user-service`. The counters are in Redis.
-- Only listed websites may use the API from a browser (CORS). The list is empty until there is a frontend.
+- Only listed websites may use the API from a browser (CORS). Locally that is the web app on http://localhost:5173.
 - Only `user-service` holds the signing key. The others verify using its public keys (JWKS).
 - **Every service verifies the token itself** and does not trust the gateway blindly.
 - User identity comes only from the token, never from a request body or query. Every query filters by user ID.
@@ -168,11 +168,12 @@ Testing: unit tests for domain rules, integration tests against a real PostgreSQ
 
 ## 9. Open decisions
 
-1. **Prototype:** version B is chosen. The dark theme is waiting for approval.
-2. **Name of the app:** "Finance" is a placeholder.
+None at the moment.
 
 ### Decided
 
+- **Name (2026-12-25):** Alir, Indonesian for "flow". The repository and the services keep their names.
+- **Design (2026-12-25):** version B of the prototype, with both themes.
 - **Frontend (2026-12-25):** Vue, in English, designed for a computer first, with a light and a dark theme.
 - **Budget month (2026-12-24):** starts on the 1st, not on payday.
 - **Database access in `budget-service` (2026-12-24):** pgx, like `user-service`.

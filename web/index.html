@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      // Before the first paint, so the page never flashes in the wrong theme. The rest is in src/theme.ts.
+      try {
+        document.querySelector('meta[name="color-scheme"]').content = localStorage.getItem('alir.theme') ?? 'light dark'
+      } catch {}
+    </script>
+    <title>Alir</title>
+    <meta name="description" content="See how your money flows." />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,4 +1,4 @@
-# Finance App
+# Alir
 
 A personal finance tracker built as Go and Java microservices. See [the plan](docs/PLAN.md) for the architecture and build order.
 
@@ -48,6 +48,10 @@ Clients use only the gateway, on http://localhost:8000. After a restart of the c
 docker start postgres finance-redis finance-solace finance-user-service finance-ledger-service finance-budget-service finance-report-service finance-gateway
 ```
 
+## Start the web app
+
+See [web/README.md](web/README.md). In short, in the folder `web`: `npm.cmd install`, then `npm.cmd run dev`, then open http://localhost:5173.
+
 ## Check the contracts
 
 ```powershell
@@ -75,3 +79,4 @@ foreach ($s in Get-ChildItem events\*.schema.json) {
 - [How recurring transactions work](docs/guides/recurring.md)
 - [How budgets work](docs/guides/budgets.md)
 - [How reports work](docs/guides/reports.md)
+- [How the web app works](docs/guides/frontend.md)

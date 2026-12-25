@@ -2,7 +2,7 @@
 
 `finance-prototype-b.figcraft` is the chosen design, in a light and a dark theme. Open it in FigCraft, click a Login screen, and press Shift + Space. `finance-prototype.figcraft` is the first version, kept for comparison.
 
-All numbers are sample data.
+All numbers are sample data. The prototype still says "Finance". The app is called **Alir**.
 
 ## Colours
 

@@ -1,0 +1,49 @@
+/* The colours from design/README.md. light-dark() picks the first value in the
+   light theme and the second in the dark one. */
+:root {
+  /* "light dark" follows the computer. The choice in Settings changes the meta
+     element in index.html, and the two rules below follow it. */
+  color-scheme: light dark;
+
+  &:has(> head > meta[name='color-scheme'][content='light']) {
+    color-scheme: light;
+  }
+  &:has(> head > meta[name='color-scheme'][content='dark']) {
+    color-scheme: dark;
+  }
+
+  --canvas: light-dark(#eef2f0, #0c1614);
+  --surface: light-dark(#ffffff, #14211e);
+  --raised: light-dark(#ffffff, #1e302b);
+  --ink: light-dark(#10201c, #eaf2ef);
+  --ink-2: light-dark(#4a5b56, #b1c2bc);
+  --ink-3: light-dark(#61726c, #8fa39c);
+  --rule: light-dark(#e4eae7, #243530);
+  --line: light-dark(#cbd6d1, #3a4e48);
+  --field: light-dark(#f4f7f5, #1b2b27);
+  --pill: light-dark(#f1f5f3, #1e302b);
+  --selected: light-dark(#e7f2ed, #1e3a32);
+  --accent: light-dark(#14614f, #8fe3c2);
+  --bad: light-dark(#b3261e, #ff9a90);
+  --bad-line: light-dark(#b3261e, #e0594e);
+  --bad-surface: light-dark(#fbecea, #3a1d1b);
+
+  /* Dark panels look almost the same in both themes. */
+  --panel: linear-gradient(light-dark(#10503f, #14594a), light-dark(#0a2e28, #0b2c26));
+  --on-panel: #ffffff;
+  --on-panel-2: #b5d6cb;
+  --mint: #8fe3c2;
+  --gold: #f0c987;
+
+  --button: linear-gradient(#17705a, #0f5241);
+  --shadow-card: 0 8px 28px -6px light-dark(rgb(10 46 40 / 8%), rgb(0 0 0 / 35%));
+  --shadow-small: 0 3px 10px -2px light-dark(rgb(10 46 40 / 6%), rgb(0 0 0 / 25%));
+  --shadow-button: 0 6px 14px -4px light-dark(rgb(10 46 40 / 20%), rgb(0 0 0 / 40%));
+
+  --radius-control: 12px;
+  --radius-field: 14px;
+  --radius-card: 18px;
+  --radius-panel: 22px;
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
