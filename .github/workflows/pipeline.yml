@@ -236,11 +236,10 @@ jobs:
       # Reads in the Compose file how to build them.
       - uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
         with:
-          source: .
+          source: infra/server
           targets: ${{ steps.names.outputs.changed }}
-          workdir: infra/server
           files: docker-compose.yml
-          allow: fs.read=${{ github.workspace }} # the code of the services is outside of workdir
+          allow: fs.read=${{ github.workspace }} # the code of the services is outside of that folder
           push: true
           set: |
             *.labels.org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
