@@ -8,26 +8,51 @@ This explains `.github/workflows/pipeline.yml`: what GitHub does with every chan
 ## The picture
 
 ```
-push to main
-   │
-   ├── Go services ────────┐
-   ├── Java services ──────┼── all good ──> Build images ──> Deploy to the server
-   └── Web app, contracts ─┘                    │                    │
-                                                v                    v
-                                      ghcr.io (image storage) ──> docker compose pull and up
+push to main ──> What changed?
+                     │
+                     ├── Go services ───┐
+                     ├── Java services ─┼── all good ──> Build images ──> Deploy to the server
+                     ├── Web app ───────┤                    │                    │
+                     └── Contracts ─────┘                    v                    v
+                                                   ghcr.io (image storage) ──> docker pull, compose up
 ```
 
-A pull request only runs the three tests. Nothing from it reaches the server.
+Only what changed is tested, built and restarted. A pull request only runs the tests. Nothing from it reaches the server. A change in the guides starts nothing at all.
+
+## How it knows what changed
+
+All services are in one Git repository, a **monorepo**. So a commit alone does not say which service it belongs to. `.github/versions.sh` gives each service its own version instead: a fingerprint of its files.
+
+```
+GATEWAY_VERSION=7bd73ddc0304aa65     the same files always give the same fingerprint
+```
+
+Then there is only one question: **is there already an image with this version?** An image is only made after the tests have passed. So if it exists, this service was tested and built before, and there is nothing to do.
+
+| You change | Tested, built and restarted |
+|---|---|
+| `gateway/` | The gateway |
+| `web/` | The web app |
+| `contracts/openapi/` | The web app, because its types come from there |
+| `contracts/events/` | The four services that send or read events |
+| `infra/server/` | No service, but the server gets the new settings |
+| A guide (`.md`), `docs/`, `design/` | Nothing |
+
+Contracts are part of the fingerprint because they are a promise between services. Whoever changes one must know that both sides still agree.
+
+On the server, Docker Compose compares the image names. The same name means that the container keeps running.
 
 | Job | What it does |
 |---|---|
-| **Go services** | Formatting, and all tests with a real PostgreSQL, Redis and Solace |
+| **What changed?** | Compares the fingerprints with the images that exist. Takes a few seconds |
+| **Go services** | Formatting, and the tests of the changed ones with a real PostgreSQL, Redis and Solace |
 | **Java services** | The same for the ledger and reports |
-| **Web app and contracts** | Tests and builds the app, checks the contracts, and checks that the app uses their newest version |
-| **Build images** | Builds the six images and stores them on GitHub |
+| **Web app** | Tests and builds the app, and checks that it uses the newest contracts |
+| **Contracts and server files** | Checks that they are valid |
+| **Build images** | Builds images for the changed services and stores them on GitHub |
 | **Deploy to the server** | Copies `infra/server` to the server and runs `deploy.sh` there. Then it opens the app like a visitor |
 
-The three tests run at the same time. If one fails, nothing after it starts, and the old version keeps running.
+The tests run at the same time. If one fails, nothing after it starts, and the old versions keep running.
 
 **Solace in the tests.** GitHub starts an empty broker for each run and configures it with `solace-setup.sh`, the same script as on the server. So the broker's configuration is tested too, not only the code.
 
@@ -37,11 +62,11 @@ The three tests run at the same time. If one fails, nothing after it starts, and
 
 1. Makes `.env` with random passwords, if there is none yet. They are made on the server and never leave it.
 2. Gets the new images. If that fails, the old version just keeps running.
-3. Makes a backup of the databases.
-4. Starts the new version.
+3. Makes a backup of the databases, if there is a new version of anything.
+4. Starts the services that are new. The others keep running.
 5. Asks every service if it works. If one does not, the job on GitHub turns red.
 
-Each image is named after its commit, for example `alir-gateway:851430d...`. So you always know which code is running: look at `IMAGE_TAG` in `.env`.
+The versions that are running are in `.env`, for example `GATEWAY_VERSION`.
 
 ## What you do once
 
@@ -89,11 +114,15 @@ You need no password for the images. GitHub gives each run a token that stops wo
 
 1. Push to `main`. The tests and **Build images** run, and **Deploy** is skipped.
 2. Prepare the server, and add the secrets and variables.
-3. On the **Actions** page, open **Pipeline** and click **Run workflow**.
+3. On the **Actions** page, open **Pipeline** and click **Run workflow**. Leave **everything** off.
 4. Open your address and create your account.
 5. On the server, in `~/alir/infra/server`, change `REGISTRATION` in `.env` to `closed` and run `docker compose up -d`.
 
 After that, every push to `main` is on the server a few minutes after the tests pass.
+
+## Security updates
+
+The images contain a small Linux and, for two services, Java. Those get security updates too, but a service that you do not change is never built again. So once a month, click **Run workflow** and turn on **everything**. It tests, builds and restarts all six.
 
 ## Go back to an older version
 
@@ -114,5 +143,5 @@ The free plan for a private repository includes a fixed amount of Actions use pe
 ## Try it
 
 1. **Break a test.** On a new branch, change `requestLimit` in `gateway/internal/proxy/limit.go` to a word, push, and open a pull request. The job **Go services** turns red and shows the line.
-2. **Change a contract.** Add a field in `contracts/openapi/ledger-service.v1.yaml` without running `npm run api`. The job **Web app and contracts** notices.
-3. **Follow a version.** After a deployment, compare `IMAGE_TAG` in `.env` on the server with `git log`.
+2. **Change a contract.** Add a field in `contracts/openapi/ledger-service.v1.yaml` without running `npm run api`. The job **Web app** notices.
+3. **Change one service.** Change a log message in the gateway and push. On the page of the run, **What changed?** shows `changed=gateway`. On the server, `docker compose ps` shows that only the gateway is new.

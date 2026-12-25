@@ -1,12 +1,18 @@
-# Tests every change. A change on main also becomes images, and the server gets them.
+# Tests, builds and restarts only the services that changed. On main, the result goes to the server.
 # The guide is docs/guides/ci-cd.md.
 name: Pipeline
 
 on:
   pull_request:
+    paths-ignore: &guides ["**.md", "docs/**", "design/**"]
   push:
     branches: [main]
+    paths-ignore: *guides
   workflow_dispatch: # a button on the Actions page
+    inputs:
+      everything:
+        description: Test and build everything again, for example to get security updates of the base images
+        type: boolean
 
 # By default a job may only read the code. Jobs that need more ask for it.
 permissions:
@@ -19,8 +25,39 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  versions:
+    name: What changed?
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      images: ${{ steps.versions.outputs.images }}
+      versions: ${{ steps.versions.outputs.versions }}
+      changed: ${{ steps.versions.outputs.changed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Compare with the images that exist
+        id: versions
+        env:
+          PROCESSOR: ${{ vars.SERVER_ARCH || 'arm64' }}
+          EVERYTHING: ${{ inputs.everything }}
+        run: |
+          images="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/alir"
+          echo "images=$images" >> "$GITHUB_OUTPUT"
+          sh .github/versions.sh "$images" "$PROCESSOR" | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
+
   go:
     name: Go services
+    needs: versions
+    if: contains(needs.versions.outputs.changed, 'gateway') || contains(needs.versions.outputs.changed, 'user-service') || contains(needs.versions.outputs.changed, 'budget-service')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     services:
@@ -34,7 +71,8 @@ jobs:
         ports: ["6379:6379"]
         options: --health-cmd "redis-cli ping" --health-interval 3s --health-retries 20
       solace: &solace
-        image: solace/solace-pubsub-standard:10.26.0
+        # Slow to start, and the gateway does not use it. Without an image, GitHub does not start it.
+        image: ${{ contains(needs.versions.outputs.changed, '-service') && 'solace/solace-pubsub-standard:10.26.0' || '' }}
         env:
           username_admin_globalaccesslevel: admin
           username_admin_password: only-for-tests
@@ -63,6 +101,7 @@ jobs:
       - name: Formatting
         run: test -z "$(gofmt -l gateway user-service budget-service | tee /dev/stderr)"
       - name: Configure Solace like on the server, twice
+        if: contains(needs.versions.outputs.changed, 'user-service')
         env:
           SOLACE_USER_SERVICE_PASSWORD: only-for-tests
           SOLACE_LEDGER_SERVICE_PASSWORD: only-for-tests
@@ -70,17 +109,22 @@ jobs:
           SOLACE_REPORT_SERVICE_PASSWORD: only-for-tests
         run: sh infra/server/solace-setup.sh && sh infra/server/solace-setup.sh
       - name: gateway
+        if: contains(needs.versions.outputs.changed, 'gateway')
         working-directory: gateway
         run: go vet ./... && go test -race ./...
       - name: user-service
+        if: contains(needs.versions.outputs.changed, 'user-service')
         working-directory: user-service
         run: go vet -tags solace ./... && go test -race -tags solace ./...
       - name: budget-service
+        if: contains(needs.versions.outputs.changed, 'budget-service')
         working-directory: budget-service
         run: go vet -tags solace ./... && go test -race -tags solace ./...
 
   java:
     name: Java services
+    needs: versions
+    if: contains(needs.versions.outputs.changed, 'ledger-service') || contains(needs.versions.outputs.changed, 'report-service')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     services:
@@ -103,15 +147,18 @@ jobs:
           java-version: 25
           cache: maven
       - name: ledger-service
+        if: contains(needs.versions.outputs.changed, 'ledger-service')
         working-directory: ledger-service
         run: ./mvnw -B -ntp test
       - name: report-service
-        if: ${{ !cancelled() }}
+        if: contains(needs.versions.outputs.changed, 'report-service')
         working-directory: report-service
         run: ./mvnw -B -ntp test
 
   web:
-    name: Web app and contracts
+    name: Web app
+    needs: versions
+    if: contains(needs.versions.outputs.changed, 'web')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -134,6 +181,14 @@ jobs:
       - name: The app uses the newest contracts
         working-directory: web
         run: npm run api && git diff --exit-code -- src/api
+
+  files:
+    name: Contracts and server files
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
       - name: Contracts are valid
         working-directory: contracts
         run: |
@@ -151,36 +206,38 @@ jobs:
 
   images:
     name: Build images
-    needs: [go, java, web]
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [versions, go, java, web, files]
+    # "!failure()" because a job that was skipped is fine, but one that failed is not.
+    if: ${{ !failure() && !cancelled() && needs.versions.outputs.changed != '' && github.ref == 'refs/heads/main' }}
     # An image only runs on the kind of processor that it was built for.
     runs-on: ${{ vars.SERVER_ARCH == 'amd64' && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
     timeout-minutes: 30
     permissions:
       contents: read
       packages: write
-    outputs:
-      prefix: ${{ steps.name.outputs.prefix }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
-      - name: Where the images go
-        id: name
-        run: echo "prefix=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/alir" >> "$GITHUB_OUTPUT"
+      - name: Names for the images
+        id: names
+        env:
+          IMAGES: ${{ needs.versions.outputs.images }}
+          VERSIONS: ${{ needs.versions.outputs.versions }}
+          CHANGED: ${{ needs.versions.outputs.changed }}
+        run: |
+          { echo "DOMAIN=not-needed-here"; echo "IMAGE_PREFIX=$IMAGES"; echo "$VERSIONS" | tr ' ' '\n'; } >> "$GITHUB_ENV"
+          echo "changed=$(echo "$CHANGED" | tr ' ' ',')" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      # Builds everything that has "build" in the Compose file, at the same time.
+      # Reads in the Compose file how to build them.
       - uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
-        env:
-          DOMAIN: not-needed-here
-          IMAGE_PREFIX: ${{ steps.name.outputs.prefix }}
-          IMAGE_TAG: ${{ github.sha }}
         with:
           source: .
+          targets: ${{ steps.names.outputs.changed }}
           workdir: infra/server
           files: docker-compose.yml
           allow: fs.read=${{ github.workspace }} # the code of the services is outside of workdir
@@ -202,9 +259,9 @@ jobs:
 
   deploy:
     name: Deploy to the server
-    needs: images
+    needs: [versions, go, java, web, files, images]
     # Skipped until you set the variable DOMAIN.
-    if: vars.DOMAIN != ''
+    if: ${{ !failure() && !cancelled() && vars.DOMAIN != '' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -229,12 +286,13 @@ jobs:
           printf 'Host *\n  IdentityFile ~/.ssh/id_deploy\n  IdentitiesOnly yes\n  BatchMode yes\n  StrictHostKeyChecking yes\n  ConnectTimeout 15\n  ServerAliveInterval 15\n' > ~/.ssh/config
       - name: Copy the server files
         run: git archive HEAD infra/server infra/postgres | ssh "$SERVER" 'mkdir -p alir && tar -x -C alir'
-      - name: Start the new version
+      - name: Start what is new
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          IMAGES: ${{ needs.images.outputs.prefix }}
+          IMAGES: ${{ needs.versions.outputs.images }}
+          VERSIONS: ${{ needs.versions.outputs.versions }}
         run: |
-          command=$(printf 'sh alir/infra/server/deploy.sh %q %q %q' "$IMAGES" "$GITHUB_SHA" "$DOMAIN")
+          command="$(printf 'sh alir/infra/server/deploy.sh %q %q' "$IMAGES" "$DOMAIN") $VERSIONS"
           # shellcheck disable=SC2029 # the command is put together here on purpose
           printf '%s' "$TOKEN" | ssh "$SERVER" "$command"
       - name: Open it like a visitor

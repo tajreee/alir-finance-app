@@ -104,5 +104,5 @@ Restore all four from the same night. Budgets and reports have copies of the led
 ## Limits
 
 - Between the containers there is no encryption. That is acceptable only because they are all on one server.
-- There is one of everything. During an update, the app is away for about half a minute.
+- There is one of everything. During an update, the services that changed are away for some seconds, the Java ones for up to half a minute.
 - Nobody tells you when something breaks.
