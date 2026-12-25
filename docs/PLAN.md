@@ -1,6 +1,6 @@
 # Finance App: Architecture and Build Plan
 
-Status: approved. Phase 0 is complete. Phase 1 (identity) was completed on 2026-12-23 and phase 2 (gateway) on 2026-12-24. Phase 3 (ledger) was completed on 2026-12-24 too. Phase 4 (recurring transactions) was completed on 2026-12-24. Phase 5 (budgets) was completed on 2026-12-24. Phase 6 (reports) was completed on 2026-12-24, and with it the backend. Phase 7 (frontend) has started with two prototypes in `design/`: `finance-prototype.figcraft` and the alternative `finance-prototype-b.figcraft`. No frontend code is written before one is approved.
+Status: approved. Phase 0 is complete. Phase 1 (identity) was completed on 2026-12-23 and phase 2 (gateway) on 2026-12-24. Phase 3 (ledger) was completed on 2026-12-24 too. Phase 4 (recurring transactions) was completed on 2026-12-24. Phase 5 (budgets) was completed on 2026-12-24. Phase 6 (reports) was completed on 2026-12-24, and with it the backend. Phase 7 (frontend) has started with a prototype, described in [design](../design/README.md). No frontend code is written before it is approved.
 
 ## 1. Goals
 
@@ -168,11 +168,12 @@ Testing: unit tests for domain rules, integration tests against a real PostgreSQ
 
 ## 9. Open decisions
 
-1. **Prototype:** waiting for approval.
+1. **Prototype:** version B is chosen. The dark theme is waiting for approval.
+2. **Name of the app:** "Finance" is a placeholder.
 
 ### Decided
 
-- **Frontend (2026-12-25):** Vue, in English, designed for a computer first.
+- **Frontend (2026-12-25):** Vue, in English, designed for a computer first, with a light and a dark theme.
 - **Budget month (2026-12-24):** starts on the 1st, not on payday.
 - **Database access in `budget-service` (2026-12-24):** pgx, like `user-service`.
 - **Currency (2026-12-24):** rupiah only. Every user keeps one currency, and v1 has no second one for dollars.
