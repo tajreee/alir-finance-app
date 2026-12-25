@@ -7,12 +7,8 @@ declare module 'vue-router' {
     /** Can be opened without a login. */
     public?: boolean
     title?: string
-    /** For pages that are not built yet: the step in docs/PLAN.md. */
-    step?: number
   }
 }
-
-const soon = () => import('@/views/SoonView.vue')
 
 export function newRouter(history: RouterHistory) {
   const router = createRouter({
@@ -28,8 +24,8 @@ export function newRouter(history: RouterHistory) {
           { path: 'transactions', name: 'transactions', component: () => import('@/views/TransactionsView.vue'), meta: { title: 'Transactions' } },
           { path: 'accounts', name: 'accounts', component: () => import('@/views/AccountsView.vue'), meta: { title: 'Accounts' } },
           { path: 'budgets', name: 'budgets', component: () => import('@/views/BudgetsView.vue'), meta: { title: 'Budgets' } },
-          { path: 'reports', name: 'reports', component: soon, meta: { title: 'Reports', step: 4 } },
-          { path: 'recurring', name: 'recurring', component: soon, meta: { title: 'Recurring', step: 4 } },
+          { path: 'reports', name: 'reports', component: () => import('@/views/ReportsView.vue'), meta: { title: 'Reports' } },
+          { path: 'recurring', name: 'recurring', component: () => import('@/views/RecurringView.vue'), meta: { title: 'Recurring' } },
           { path: 'settings', name: 'settings', component: () => import('@/views/SettingsView.vue'), meta: { title: 'Settings' } },
         ],
       },

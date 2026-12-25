@@ -3,7 +3,7 @@ import { nextTick, reactive, ref } from 'vue'
 import { ApiError } from '@/api/client'
 
 /** Returns what is wrong with a value, or an empty text. */
-type Rule = (value: string) => string
+export type Rule = (value: string) => string
 
 /**
  * What every form needs: check the fields, send them once, and show what went wrong.

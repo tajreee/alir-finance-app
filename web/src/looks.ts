@@ -1,7 +1,8 @@
 import { ArrowLeftRight, Banknote, Briefcase, Clapperboard, Coins, CreditCard, Gift, HandCoins, HeartPulse, House, Landmark, ReceiptText, ShoppingBag, Smartphone, Tag, TrainFront, Utensils } from '@lucide/vue'
-import type { Component } from 'vue'
+import { type Component, ref } from 'vue'
 
 import type { Account, AccountType, Category } from '@/api/ledger'
+import { read, write } from '@/storage'
 import { isDebt } from '@/stores/ledger'
 
 /** Colours and icons, see design/README.md. The colours follow rupiah notes. */
@@ -28,11 +29,22 @@ const NOTES = ['#1f4e9e', '#a8560f', '#6a3fa0', '#14714a', '#a63a74', '#6f6d0c']
 export const TRANSFER: Look = { color: GREY, icon: ArrowLeftRight }
 export const NO_CATEGORY: Look = { color: GREY, icon: Tag }
 
+const RENAMED = 'alir.looks'
+/** The first names of renamed categories, as "id:name", because the look depends on that name. */
+const firstNames = ref(new Map((read(RENAMED) ?? '').split(',').filter(Boolean).map((pair) => pair.split(':') as [string, string])))
+
+/** Call this before a category gets a new name, so that Food stays green when it is called Makan. */
+export function keepLook(category: Category) {
+  if (!(category.name in CATEGORIES) || firstNames.value.has(category.id)) return
+  firstNames.value = new Map(firstNames.value).set(category.id, category.name)
+  write(RENAMED, [...firstNames.value].map((pair) => pair.join(':')).join(','))
+}
+
 /** The ledger does not store looks. A category that we do not know gets a colour that depends on its id, so it never changes. */
 export function categoryLook(category: Category | undefined): Look {
   if (!category) return NO_CATEGORY
   const number = [...category.id].reduce((total, letter) => (total * 31 + letter.charCodeAt(0)) >>> 0, 0)
-  return CATEGORIES[category.name] ?? { color: NOTES[number % NOTES.length]!, icon: Tag }
+  return CATEGORIES[firstNames.value.get(category.id) ?? category.name] ?? { color: NOTES[number % NOTES.length]!, icon: Tag }
 }
 
 /** Each account gets the next note. Money that is owed is always dark. */

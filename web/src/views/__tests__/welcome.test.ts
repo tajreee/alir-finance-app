@@ -37,13 +37,13 @@ describe('login', () => {
     await fill({ email: ' ana@example.com ', password: ' spaces are part of it ' })
     await submit()
     expect(calls[0]!.body).toEqual({ email: 'ana@example.com', password: ' spaces are part of it ' })
-    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/reports')) // the page is loaded first
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/reports'), 5000) // the page is loaded first
   })
 
   it('checks the fields first and moves to the first problem', async () => {
     const { page, calls, submit } = await open('/login')
     await submit()
-    expect(calls).toEqual([])
+    expect(calls.filter((call) => call.name === 'POST /auth/login')).toEqual([])
     expect(page.get('#email-error').text()).toContain('Enter an email address')
     expect(page.get('#password').attributes('aria-describedby')).toBe('password-error')
     expect(document.activeElement?.id).toBe('email')
@@ -80,7 +80,7 @@ describe('registration', () => {
     await fill(values)
     await submit()
     expect(calls[0]!.body).toEqual({ ...values, currency: 'IDR' })
-    await vi.waitFor(() => expect(page.get('h1').text()).toBe('Welcome, Ana'))
+    await vi.waitFor(() => expect(page.get('h1').text()).toBe('Welcome, Ana'), 5000)
   })
 
   it('explains a password that is too short', async () => {

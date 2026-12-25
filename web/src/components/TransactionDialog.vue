@@ -1,23 +1,22 @@
 <script setup lang="ts">
 import { Calendar, Pencil } from '@lucide/vue'
-import { computed, nextTick, onWatcherCleanup, reactive, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onWatcherCleanup, ref, useTemplateRef, watch } from 'vue'
 
 import { type Budget, listBudgets } from '@/api/budgets'
 import { ApiError } from '@/api/client'
-import { type Category, createTransaction, deleteTransaction, replaceTransaction, type Transaction, type TransactionDetails } from '@/api/ledger'
-import AmountInput from '@/components/AmountInput.vue'
+import { createRule, createTransaction, deleteTransaction, replaceTransaction, type Transaction, type TransactionDetails } from '@/api/ledger'
 import BaseButton from '@/components/BaseButton.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
+import EntryFields from '@/components/EntryFields.vue'
 import ErrorMessage from '@/components/ErrorMessage.vue'
 import FormField from '@/components/FormField.vue'
-import LookBadge from '@/components/LookBadge.vue'
 import ModalDialog from '@/components/ModalDialog.vue'
-import NotePaper from '@/components/NotePaper.vue'
-import { monthOf, today } from '@/dates'
-import { required, useForm } from '@/form'
-import { ACCOUNT_TYPES, categoryLook, TRANSFER } from '@/looks'
-import { rupiah, toSen, toText } from '@/money'
+import { isDate, monthOf, shortDate, today } from '@/dates'
+import { useEntry } from '@/entry-form'
+import { useForm } from '@/form'
+import { rupiah, toSen } from '@/money'
 import { effect } from '@/overview'
+import { nextMonthly } from '@/rules'
 import { useLedger } from '@/stores/ledger'
 import { useSession } from '@/stores/session'
 
@@ -25,63 +24,23 @@ import { useSession } from '@/stores/session'
 const props = defineProps<{ transaction?: Transaction }>()
 const emit = defineEmits<{ close: [] }>()
 
-const TYPES = [
-  { value: 'EXPENSE', label: 'Expense' },
-  { value: 'INCOME', label: 'Income' },
-  { value: 'TRANSFER', label: 'Transfer' },
-] as const
-
 const ledger = useLedger()
 const session = useSession()
-const amount = useTemplateRef('amount')
+const fields = useTemplateRef('fields')
 const old = props.transaction
+const now = today(session.user!.timezone)
 
-const values = reactive({
-  type: (old?.type ?? 'EXPENSE') as string,
-  amount: old ? toText(old.amount) : '',
-  categoryId: old?.categoryId ?? '',
-  accountId: old?.accountId ?? ledger.open[0]?.id ?? '',
-  toAccountId: old?.toAccountId ?? '',
-  date: old?.date ?? today(session.user!.timezone),
-  description: old?.description ?? '',
-})
+const form = useEntry(old, { date: old?.date ?? now })
+const values = form.values
 let saved = JSON.stringify(values)
-const label = computed(() => TYPES.find((type) => type.value === values.type)!.label.toLowerCase())
-const transfer = computed(() => values.type === 'TRANSFER')
+const label = computed(() => values.type.toLowerCase())
 
-// Archived ones cannot be chosen any more, unless this transaction has them already.
-const accounts = computed(() => ledger.accounts.filter((a) => !a.archived || a.id === old?.accountId || a.id === old?.toAccountId))
-const categories = computed(() => {
-  const all = ledger.categories.filter((c) => c.kind === values.type && (!c.archived || c.id === old?.categoryId))
-  const last = (category: Category) => Number(category.name.startsWith('Other'))
-  return all.sort((a, b) => last(a) - last(b))
-})
-const category = computed(() => categories.value.find((c) => c.id === values.categoryId))
-const look = computed(() => (transfer.value ? TRANSFER : categoryLook(category.value)))
+const { errors, message, busy, submit } = useForm(values, { ...form.rules, date: (date) => (isDate(date) ? '' : 'Choose a date.') }, save)
+const details = (): TransactionDetails => ({ ...form.details(), date: values.date })
 
-const { errors, message, busy, submit } = useForm(
-  values,
-  {
-    type: () => '',
-    amount: (text) => (toSen(text) > 0 ? '' : 'Enter an amount above Rp 0.'),
-    categoryId: () => (transfer.value || category.value ? '' : 'Choose a category.'),
-    accountId: required('Choose an account.'),
-    toAccountId: (id) => (!transfer.value ? '' : !id ? 'Choose an account.' : id === values.accountId ? 'Choose a different account.' : ''),
-    date: (date) => (/^(19[7-9]\d|20\d\d|2100)-/.test(date) ? '' : 'Choose a date.'),
-    description: () => '',
-  },
-  save,
-)
-
-const details = (): TransactionDetails => ({
-  type: values.type as TransactionDetails['type'],
-  accountId: values.accountId,
-  toAccountId: transfer.value ? values.toAccountId : null,
-  categoryId: transfer.value ? null : values.categoryId,
-  amount: toSen(values.amount),
-  date: values.date,
-  description: values.description.trim(),
-})
+const repeat = ref(false)
+/** The next time, if this is repeated every month. */
+const next = computed(() => (isDate(values.date) ? nextMonthly(values.date, now) : ''))
 
 /**
  * One key for this entry, until it is saved. If the answer gets lost, we do not know whether the ledger
@@ -98,17 +57,32 @@ async function save(button: string) {
   } catch (error) {
     throw explain(error)
   }
+  if (!old && repeat.value) {
+    try {
+      await createRule({ ...form.details(), frequency: 'MONTHLY', startDate: next.value, endDate: null })
+    } catch (error) {
+      if (!(error instanceof ApiError)) throw error
+      void ledger.changed()
+      startAgain(entry)
+      throw new ApiError(error.status, `Saved, but only once: the repetition could not be saved. You can add it on the page Recurring.`)
+    }
+  }
   void ledger.changed()
   if (button !== 'another') {
     emit('close')
     return
   }
+  startAgain(entry)
+  await nextTick()
+  fields.value?.focus()
+}
+
+function startAgain(entry: TransactionDetails) {
   done.value = `Saved: ${entry.description || label.value}, ${rupiah(entry.amount)}`
   key = crypto.randomUUID()
   Object.assign(values, { amount: '', categoryId: '', description: '' })
   saved = JSON.stringify(values)
-  await nextTick()
-  amount.value?.$el.focus()
+  repeat.value = false
 }
 
 function explain(error: unknown): unknown {
@@ -187,39 +161,13 @@ async function remove() {
 <template>
   <ModalDialog side :title="old ? 'Change transaction' : 'New transaction'" @close="close">
     <form novalidate @submit.prevent="submit">
-      <fieldset class="types">
-        <legend class="visually-hidden">Type</legend>
-        <label v-for="type in TYPES" :key="type.value"><input v-model="values.type" type="radio" name="type" class="visually-hidden" :value="type.value" @change="errors.categoryId = ''" />{{ type.label }}</label>
-      </fieldset>
-
-      <NotePaper class="note" :class="{ invalid: errors.amount }" :color="look.color">
-        <span class="category"><span class="icon"><component :is="look.icon" :size="20" aria-hidden="true" /></span>{{ transfer ? 'Transfer' : (category?.name ?? 'No category yet') }}</span>
-        <label class="visually-hidden" for="amount">Amount in rupiah</label>
-        <span class="amount"><span aria-hidden="true">Rp</span><AmountInput id="amount" ref="amount" v-model="values.amount" name="amount" placeholder="0" autofocus :class="{ long: values.amount.length > 11 }" :aria-invalid="!!errors.amount" aria-describedby="amount-text" @input="errors.amount = ''" /></span>
-        <span v-if="limit && !errors.amount" class="limit" aria-hidden="true"><i :style="{ width: `${Math.min(100, limit.percent)}%` }" /></span>
-        <span id="amount-text" class="text">{{ errors.amount || limit?.text || after }}</span>
-      </NotePaper>
-
-      <fieldset v-if="!transfer" class="categories" role="radiogroup" :aria-invalid="!!errors.categoryId" aria-describedby="category-error">
-        <legend>Category</legend>
-        <span v-if="errors.categoryId" id="category-error" class="error">{{ errors.categoryId }}</span>
-        <label v-for="item in categories" :key="item.id">
-          <input v-model="values.categoryId" type="radio" name="category" class="visually-hidden" :value="item.id" @change="errors.categoryId = ''" />
-          <LookBadge :look="categoryLook(item)" :size="38" /><span>{{ item.name }}</span>
-        </label>
-      </fieldset>
-
-      <FormField v-model="values.accountId" :label="transfer ? 'From' : values.type === 'INCOME' ? 'Paid into' : 'Paid from'" name="accountId" type="select" :icon="ACCOUNT_TYPES[ledger.account(values.accountId)?.type ?? 'BANK'].icon" :error="errors.accountId" @change="errors.accountId = ''">
-        <option v-for="account in accounts" :key="account.id" :value="account.id">{{ account.name }} ({{ rupiah(account.balance) }})</option>
-      </FormField>
-      <FormField v-if="transfer" v-model="values.toAccountId" label="To" name="toAccountId" type="select" :icon="ACCOUNT_TYPES[ledger.account(values.toAccountId)?.type ?? 'BANK'].icon" :error="errors.toAccountId" @change="errors.toAccountId = ''">
-        <option value="" disabled>Choose an account</option>
-        <option v-for="account in accounts" :key="account.id" :value="account.id">{{ account.name }} ({{ rupiah(account.balance) }})</option>
-      </FormField>
+      <EntryFields ref="fields" :form :errors :text="limit?.text ?? after" :percent="limit?.percent" />
       <div class="two">
         <FormField v-model="values.date" label="Date" name="date" type="date" min="1970-01-01" max="2100-12-31" :icon="Calendar" :error="errors.date" @input="errors.date = ''" />
         <FormField v-model="values.description" label="Description" name="description" placeholder="Optional" maxlength="500" autocomplete="off" :icon="Pencil" :error="errors.description" @input="errors.description = ''" />
       </div>
+
+      <label v-if="!old" class="repeat"><span><strong>Repeat every month</strong><span v-if="repeat && next">Next on {{ shortDate(next) }}</span></span><input v-model="repeat" type="checkbox" role="switch" /></label>
 
       <div class="end">
         <ErrorMessage :message />
@@ -254,166 +202,53 @@ form {
   flex-direction: column;
   gap: 12px;
 }
-fieldset {
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.types {
-  display: grid;
-  flex: none;
-  grid-template-columns: repeat(3, 1fr);
-  padding: 4px;
-  border-radius: 14px;
-  background: light-dark(#eef3f0, #0f1b18);
-}
-.types label {
-  padding-block: 8px;
-  border-radius: 11px;
-  font-weight: 600;
-  text-align: center;
-  color: var(--ink-2);
-  cursor: pointer;
-}
-.types label:hover {
-  color: var(--ink);
-}
-.types label:has(:checked) {
-  background: var(--raised);
-  box-shadow: 0 2px 6px rgb(10 46 40 / 12%);
-  color: var(--ink);
-}
-label:has(:focus-visible) {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-.note {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  min-height: 196px;
-  margin-top: 8px;
-  padding: 20px 22px;
-  border-radius: 18px;
-}
-.note:focus-within {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
-}
-.note.invalid {
-  outline: 2.5px solid var(--bad-line);
-  outline-offset: 3px;
-}
-.category {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 1rem;
-  font-weight: 600;
-}
-.icon {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  background: rgb(255 255 255 / 17%);
-}
-.amount {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  margin-block: auto;
-  font-size: 1.5rem;
-  font-weight: 600;
-}
-.amount input {
-  width: 100%;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  outline: none;
-  background: none;
-  font-size: 3.125rem;
-  line-height: 1.25;
-  font-weight: 700;
-  letter-spacing: -0.03em;
-  caret-color: #fff;
-}
-.amount input.long {
-  font-size: 2.125rem;
-}
-.amount input::placeholder {
-  color: rgb(255 255 255 / 60%);
-}
-.text {
-  min-height: 20px;
-  font-size: 0.8125rem;
-  line-height: 20px;
-  font-weight: 600;
-}
-.limit {
-  height: 6px;
-  margin-bottom: 8px;
-  border-radius: 3px;
-  background: rgb(255 255 255 / 25%);
-}
-.limit i {
-  display: block;
-  height: 100%;
-  border-radius: 3px;
-  background: #fff;
-}
-.categories {
-  position: relative;
-  display: grid;
-  flex: none;
-  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
-  gap: 6px;
-  margin-block: 8px;
-}
-legend {
-  margin-bottom: 8px;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: var(--ink-2);
-}
-.error {
-  position: absolute;
-  top: -26px; /* next to the legend, which is above the box of the fieldset */
-  right: 0;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: var(--bad);
-}
-.categories label {
-  display: grid;
-  justify-items: center;
-  align-content: start;
-  gap: 5px;
-  min-width: 0;
-  padding: 8px 2px;
-  border-radius: 14px;
-  font-size: 0.75rem;
-  line-height: 1.35;
-  text-align: center;
-  overflow-wrap: anywhere;
-  color: var(--ink-2);
-  cursor: pointer;
-}
-.categories label:hover {
-  background: var(--field);
-}
-.categories label:has(:checked) {
-  background: var(--selected);
-  font-weight: 600;
-  color: var(--ink);
-}
 .two {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
+}
+.repeat {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  cursor: pointer;
+}
+.repeat strong {
+  font-weight: 600;
+}
+.repeat span span {
+  margin-left: 10px;
+  font-size: 0.8125rem;
+  color: var(--ink-3);
+}
+.repeat input {
+  position: relative;
+  width: 44px;
+  height: 24px;
+  margin: 0;
+  border-radius: 12px;
+  background: var(--line);
+  appearance: none;
+  cursor: pointer;
+  transition: background-color 150ms;
+}
+.repeat input::before {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  content: '';
+  transition: translate 150ms var(--ease-out);
+}
+.repeat input:checked {
+  background: #17705a;
+}
+.repeat input:checked::before {
+  translate: 20px;
 }
 .end {
   display: grid;

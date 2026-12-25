@@ -42,7 +42,7 @@ const describedBy = computed(() => [props.error && `${props.name}-error`, props.
         :aria-describedby="describedBy"
       />
       <!-- The browser may write 06/05/2026, which can be May or June. So its text only shows while you type. -->
-      <span v-if="type === 'date' && value" class="date" aria-hidden="true">{{ shortDate(value) }}</span>
+      <span v-if="type === 'date' && (value || $attrs.placeholder)" class="date" :class="{ none: !value }" aria-hidden="true">{{ value ? shortDate(value) : $attrs.placeholder }}</span>
       <ChevronDown v-if="type === 'select'" class="chevron" :size="18" aria-hidden="true" />
       <button v-if="type === 'password'" type="button" class="show" aria-label="Show password" :aria-pressed="visible" :aria-controls="name" @click="visible = !visible">
         <component :is="visible ? EyeOff : Eye" :size="20" aria-hidden="true" />
@@ -141,6 +141,10 @@ input::placeholder {
   line-height: 32px;
   font-weight: 600;
   pointer-events: none;
+}
+.date.none {
+  font-weight: 400;
+  color: var(--ink-3);
 }
 .has-icon .date {
   left: 48px;

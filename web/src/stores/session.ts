@@ -52,6 +52,10 @@ export const useSession = defineStore('session', () => {
     await request<User>('POST', '/auth/register', { body: registration, auth: false })
   }
 
+  async function change(profile: { displayName: string; timezone: string }) {
+    user.value = await request<User>('PATCH', '/users/me', { body: profile })
+  }
+
   /** Throws if the server did not answer: the session is then still open, and the user should know. */
   async function logout() {
     await request('POST', '/auth/logout', { auth: false })
@@ -69,5 +73,5 @@ export const useSession = defineStore('session', () => {
     if ((event.key === HINT || event.key === null) && read(HINT) === null && user.value) end()
   })
 
-  return { user, unavailable, start, login, register, logout }
+  return { user, unavailable, start, login, register, change, logout }
 })

@@ -6,6 +6,7 @@ import { createMemoryHistory } from 'vue-router'
 import App from '@/App.vue'
 import { ACCOUNTS, ANA, CATEGORIES, noAnswer, server, token, transaction } from '@/__tests__/server'
 import { forgetToken } from '@/api/client'
+import type { RecurringRule } from '@/api/ledger'
 import { newRouter } from '@/router'
 import { useSession } from '@/stores/session'
 
@@ -490,5 +491,159 @@ describe('accounts', () => {
     await press('Change BCA, Rp 100.000')
     await press('Archive')
     expect(sent('PATCH /accounts/bca').map((call) => call.body)).toEqual([{ name: 'BCA main' }, { archived: true }])
+  })
+})
+
+const RENT: RecurringRule = { id: 'rent', type: 'EXPENSE', accountId: 'bca', toAccountId: null, categoryId: 'food', amount: 320_000_000, description: 'Rent', frequency: 'MONTHLY', startDate: '2026-01-01', endDate: null, nextDate: '2027-01-01', paused: false, pausedReason: null, createdAt: '' }
+const RULES = 'GET /recurring-rules'
+
+describe('recurring', () => {
+  const pay = { ...RENT, id: 'pay', type: 'INCOME' as const, categoryId: 'salary', amount: 1_450_000_000, description: 'Pay', startDate: '2026-01-26', nextDate: '2026-12-26' }
+  const gym = { ...RENT, id: 'gym', accountId: 'old', description: 'Gym', amount: 25_000_000, nextDate: null, paused: true, pausedReason: 'accountId is archived' }
+
+  it('shows the rules, the average month and the plan', async () => {
+    const { page, text } = await open('/recurring', { [RULES]: { body: [RENT, pay, gym] } })
+    expect(text('.hero .income')).toBe('Rp 14.500.000')
+    expect(page.findAll('.hero dd').map((d) => plain(d.text()))).toEqual(['Rp 3.200.000', 'Rp 0', 'Rp 11.300.000'])
+    expect(page.findAll('.rule').map((r) => plain(r.text()))).toEqual(['PayEvery month on the 26th · BCA+Rp 14.500.000Tomorrow', 'RentEvery month on the 1st · BCARp 3.200.000Next: 1 Jan 2027'])
+    // The payment of 26 December is not in January.
+    expect(page.findAll('.planned-list li').map((l) => plain(l.text()))).toEqual(['Rent1 JanuaryRp 3.200.000', 'Pay26 January+Rp 14.500.000'])
+    expect(text('.stopped')).toContain('Gym is pausedOld wallet was archived.')
+  })
+
+  it('adds a rule', async () => {
+    const { page, press, sent, text } = await open('/recurring', { 'POST /recurring-rules': { status: 201, body: RENT } })
+    await press('Add your first rule')
+    await page.get('#amount').setValue('375000')
+    await page.get('dialog input[name=category][value=food]').setValue()
+    await page.get('#startDate').setValue('2026-12-24')
+    await page.get('#endDate').setValue('2026-12-01')
+    await press('Save rule')
+    expect(text('#startDate-error')).toBe('Choose today or a later date.')
+    expect(text('#endDate-error')).toBe('Choose a date after the first one.')
+    await page.get('#startDate').setValue('2027-01-05')
+    await page.get('#endDate').setValue('')
+    await page.get('#description').setValue('Internet')
+    expect(text('#amount-text')).toBe('Every month on the 5th')
+    await press('Save rule')
+    expect(sent('POST /recurring-rules')[0]!.body).toEqual({ type: 'EXPENSE', accountId: 'bca', toAccountId: null, categoryId: 'food', amount: 37_500_000, description: 'Internet', frequency: 'MONTHLY', startDate: '2027-01-05', endDate: null })
+    expect(sent(RULES)).toHaveLength(2)
+  })
+
+  it('changes a rule that started in the past, pauses it and deletes it', async () => {
+    const { page, press, sent } = await open('/recurring', { [RULES]: { body: [RENT] }, 'PUT /recurring-rules/rent': { body: RENT }, 'PATCH /recurring-rules/rent': { body: RENT }, 'DELETE /recurring-rules/rent': { status: 204 } })
+    const edit = () => page.get('.rule').trigger('click')
+    await edit()
+    await page.get('#amount').setValue('3300000')
+    await press('Save changes')
+    expect(sent('PUT /recurring-rules/rent')[0]!.body).toMatchObject({ amount: 330_000_000, startDate: '2026-01-01' })
+    expect(sent('PATCH /recurring-rules/rent')).toEqual([])
+    await edit()
+    await press('Pause')
+    expect(sent('PATCH /recurring-rules/rent')[0]!.body).toEqual({ paused: true })
+    await edit()
+    await press('Delete')
+    await press('Delete')
+    expect(sent('DELETE /recurring-rules/rent')).toHaveLength(1)
+  })
+
+  it('repairs a rule that the ledger stopped', async () => {
+    const { page, press, sent } = await open('/recurring', { [RULES]: { body: [gym] }, 'PUT /recurring-rules/gym': { body: gym }, 'PATCH /recurring-rules/gym': { body: gym } })
+    await press('Repair Gym')
+    await page.get('#accountId').setValue('bca')
+    await press('Save and continue')
+    expect(sent('PUT /recurring-rules/gym')[0]!.body).toMatchObject({ accountId: 'bca' })
+    expect(sent('PATCH /recurring-rules/gym')[0]!.body).toEqual({ paused: false })
+  })
+
+  it('repeats a new transaction every month', async () => {
+    const { page, press, sent, text } = await open('/transactions', { 'POST /transactions': { status: 201, body: transaction() }, 'POST /recurring-rules': [{ status: 201, body: RENT }, { status: 502, body: {} }] })
+    const enter = async (date: string) => {
+      await page.get('#amount').setValue('100000')
+      await page.get('dialog input[name=category][value=food]').setValue()
+      await page.get('#date').setValue(date)
+      await page.get('.repeat input').setValue(true)
+    }
+    await press('Add transaction')
+    await enter('2026-10-31')
+    expect(text('.repeat')).toBe('Repeat every monthNext on 31 Dec 2026')
+    await press('Save and add another')
+    expect(sent('POST /recurring-rules')[0]!.body).toMatchObject({ frequency: 'MONTHLY', startDate: '2026-12-31', amount: 10_000_000 })
+    // The second time, only the transaction can be saved. Trying again must not record it again.
+    await enter('2026-12-25')
+    await press('Save expense')
+    expect(text('dialog [role=alert]')).toContain('Saved, but only once')
+    expect((page.get('#amount').element as HTMLInputElement).value).toBe('')
+    expect(sent('POST /transactions')).toHaveLength(2)
+  })
+})
+
+describe('reports', () => {
+  const income = (values = {}) => ({ body: { income: 1_000_000_000, expenses: 750_000_000, net: 250_000_000, months: [{ month: '2026-12', income: 1_000_000_000, expenses: 750_000_000, net: 250_000_000 }], ...values } })
+  const reports = (from: string, to: string, values = {}) => ({
+    [`GET /reports/income-statement?from=${from}&to=${to}`]: income(values),
+    [`GET /reports/categories?from=${from}&to=${to}`]: { body: { kind: 'EXPENSE', total: 750_000_000, categories: [{ categoryId: 'food', name: 'Food', amount: 750_000_000, percent: 100 }] } },
+    [`GET /reports/net-worth?from=${from}&to=${to}`]: { body: [{ month: from, netWorth: 100 }, { month: to, netWorth: 250_000_100 }] },
+  })
+
+  it('shows this year, and another time on request', async () => {
+    const { page, text, router } = await open('/reports', { ...reports('2026-01', '2026-12'), ...reports('2026-10', '2026-12', { net: -5_000_000 }) })
+    expect(text('.kept')).toBe('Rp 2.500.000')
+    expect(text('.hero .text')).toBe('25% of everything that came in this year')
+    expect(text('.growth')).toBe('Rp 2.500.000 more than at the end of January')
+    expect(text('ol li')).toBe('Food 100%Rp 7.500.000')
+    await page.get('input[name=range][value="3"]').setValue()
+    await flushPromises()
+    expect(router.currentRoute.value.query).toEqual({ range: '3' })
+    expect(text('.hero h2')).toBe('You spent more than came in')
+    expect(text('.kept')).toBe('Rp 50.000')
+  })
+
+  it('can be loaded again after a problem', async () => {
+    const answers = reports('2026-01', '2026-12')
+    const name = 'GET /reports/categories?from=2026-01&to=2026-12'
+    const { page, press } = await open('/reports', { ...answers, [name]: [{ status: 502, body: {} }, answers[name]!] })
+    await press('Try again')
+    expect(page.find('.kept').exists()).toBe(true)
+  })
+})
+
+describe('settings', () => {
+  it('changes the profile', async () => {
+    const { page, press, sent, text } = await open('/settings', { 'PATCH /users/me': { body: { ...ANA, displayName: 'Anna', timezone: 'Asia/Makassar' } } })
+    await page.get('#displayName').setValue(' Anna ')
+    await page.get('#timezone').setValue('Asia/Makassar')
+    await press('Save profile')
+    expect(sent('PATCH /users/me')[0]!.body).toEqual({ displayName: 'Anna', timezone: 'Asia/Makassar' })
+    expect(text('.user .name')).toBe('Anna')
+    expect(text('.end [role=status]')).toBe('Saved')
+  })
+
+  it('adds, renames and archives categories', async () => {
+    const { page, press, sent, text } = await open('/settings', {
+      'POST /categories': [{ status: 409, body: { detail: 'You already have a category with this name.' } }, { status: 201, body: CATEGORIES[1] }],
+      'PATCH /categories/food': { body: CATEGORIES[1] },
+      'PATCH /categories/pets': { body: CATEGORIES[2] },
+      'GET /categories': [{ body: CATEGORIES }, { body: CATEGORIES.map((c) => (c.id === 'food' ? { ...c, name: 'Makan' } : c)) }],
+    })
+    expect(page.findAll('li strong').map((s) => s.text())).toEqual(['Food', 'Salary', 'Pets'])
+    const green = page.get('li .badge').attributes('style')
+    await press('Rename Food')
+    await page.get('#name').setValue('Makan')
+    await press('Save name')
+    expect(sent('PATCH /categories/food')[0]!.body).toEqual({ name: 'Makan' })
+    expect(text('li strong')).toBe('Makan')
+    expect(page.get('li .badge').attributes('style')).toBe(green) // still the look of Food
+    await press('Add category')
+    await page.get('#name').setValue('Salary')
+    await press('Add category')
+    expect(text('dialog [role=alert]')).toBe('You already have a category with this name.')
+    await page.get('#name').setValue('Bonus')
+    await page.get('#kind').setValue('INCOME')
+    await press('Add category')
+    expect(sent('POST /categories')[1]!.body).toEqual({ name: 'Bonus', kind: 'INCOME' })
+    await press('Archive Makan')
+    await press('Use Pets again')
+    expect([sent('PATCH /categories/food')[1]!.body, sent('PATCH /categories/pets')[0]!.body]).toEqual([{ archived: true }, { archived: false }])
   })
 })

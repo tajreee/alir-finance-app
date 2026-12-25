@@ -10,6 +10,8 @@ export function today(timezone: string): string {
 export const monthOf = (date: string) => date.slice(0, 7)
 export const isMonth = (value: unknown): value is string => typeof value === 'string' && /^(19[7-9]\d|20\d\d)-(0[1-9]|1[0-2])$/.test(value)
 
+export const isDate = (value: string) => /^(19[7-9]\d|20\d\d|2100)-\d\d-\d\d$/.test(value)
+
 export function addMonths(month: string, count: number): string {
   const date = utc(`${month}-01`)
   date.setUTCMonth(date.getUTCMonth() + count)
@@ -41,11 +43,12 @@ export const shortMonth = (month: string, style: 'long' | 'short' = 'long') => f
 export const shortDate = (date: string) => `${Number(date.slice(8))} ${shortMonth(monthOf(date), 'short')} ${date.slice(0, 4)}`
 /** "23 December" */
 export const dayName = (date: string) => format(date, { day: 'numeric', month: 'long' })
+export const weekday = (date: string) => format(date, { weekday: 'long' })
 /** "Today", "Yesterday" or "Wednesday, 23 December" */
 export function dayTitle(date: string, now: string): string {
   if (date === now) return 'Today'
   if (date === addDays(now, -1)) return 'Yesterday'
-  return `${format(date, { weekday: 'long' })}, ${dayName(date)}`
+  return `${weekday(date)}, ${dayName(date)}`
 }
 
 const utc = (date: string) => new Date(`${date}T00:00:00Z`)

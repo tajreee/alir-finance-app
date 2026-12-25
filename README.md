@@ -82,3 +82,4 @@ foreach ($s in Get-ChildItem events\*.schema.json) {
 - [How the web app works](docs/guides/frontend.md)
 - [Accounts and transactions in the web app](docs/guides/frontend-accounts-and-transactions.md)
 - [The overview and budgets in the web app](docs/guides/frontend-overview-and-budgets.md)
+- [Recurring payments, reports and settings in the web app](docs/guides/frontend-recurring-reports-settings.md)

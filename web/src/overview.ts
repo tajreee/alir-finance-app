@@ -47,7 +47,7 @@ export function balances(month: string, today: string, now: number, accounts: Se
   return { start, days }
 }
 
-/** What the rules will record from `from` until `until`, both included. */
+/** What the rules will record until `until`. `from` is tomorrow: what should have happened before is moved there. */
 export function plan(rules: RecurringRule[], from: string, until: string): Planned[] {
   const result: Planned[] = []
   for (const rule of rules) {
@@ -60,7 +60,7 @@ export function plan(rules: RecurringRule[], from: string, until: string): Plann
   return result.sort((a, b) => a.date.localeCompare(b.date))
 }
 
-function following(rule: RecurringRule, date: string): string {
+export function following(rule: Pick<RecurringRule, 'frequency' | 'startDate'>, date: string): string {
   if (rule.frequency === 'DAILY') return addDays(date, 1)
   if (rule.frequency === 'WEEKLY') return addDays(date, 7)
   const month = addMonths(monthOf(date), rule.frequency === 'MONTHLY' ? 1 : 12)

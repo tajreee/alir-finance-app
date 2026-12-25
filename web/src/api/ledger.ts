@@ -10,6 +10,9 @@ export type Category = Schemas['Category']
 export type Transaction = Schemas['Transaction']
 export type TransactionDetails = Schemas['TransactionDetails']
 export type RecurringRule = Schemas['RecurringRule']
+export type RuleDetails = Schemas['RuleDetails']
+export type CategoryKind = Schemas['CategoryKind']
+export type CategoryReport = reports['schemas']['CategoryReport']
 export type NetWorth = reports['schemas']['NetWorth']
 export type IncomeStatement = reports['schemas']['IncomeStatement']
 
@@ -25,7 +28,14 @@ export const deleteTransaction = (id: string) => request<void>('DELETE', `/trans
 export const netWorth = (from: string, to: string) => request<NetWorth[]>('GET', `/reports/net-worth?from=${from}&to=${to}`)
 
 export const incomeStatement = (from: string, to: string) => request<IncomeStatement>('GET', `/reports/income-statement?from=${from}&to=${to}`)
+export const categoryReport = (from: string, to: string) => request<CategoryReport>('GET', `/reports/categories?from=${from}&to=${to}`)
 export const listRules = () => request<RecurringRule[]>('GET', '/recurring-rules')
+export const createRule = (body: RuleDetails) => request<RecurringRule>('POST', '/recurring-rules', { body })
+export const replaceRule = (id: string, body: RuleDetails) => request<RecurringRule>('PUT', `/recurring-rules/${id}`, { body })
+export const pauseRule = (id: string, paused: boolean) => request<RecurringRule>('PATCH', `/recurring-rules/${id}`, { body: { paused } })
+export const deleteRule = (id: string) => request<void>('DELETE', `/recurring-rules/${id}`)
+export const createCategory = (body: { name: string; kind: CategoryKind }) => request<Category>('POST', '/categories', { body })
+export const updateCategory = (id: string, body: { name?: string; archived?: boolean }) => request<Category>('PATCH', `/categories/${id}`, { body })
 
 /** All transactions of a month, newest first. With `andLater`, also everything after it. */
 export async function listTransactions(month: string, andLater = false): Promise<Transaction[]> {

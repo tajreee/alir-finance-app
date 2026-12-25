@@ -2,6 +2,8 @@
 import { Monitor, Moon, Sun } from '@lucide/vue'
 import { computed } from 'vue'
 
+import CategoriesCard from '@/components/CategoriesCard.vue'
+import ProfileCard from '@/components/ProfileCard.vue'
 import { setShortcut, shortcut } from '@/shortcut'
 import { type Theme, useTheme } from '@/theme'
 
@@ -14,45 +16,58 @@ const choices = computed(() => [
 </script>
 
 <template>
-  <h1>Settings</h1>
-  <fieldset class="card">
-    <legend class="visually-hidden">Appearance</legend>
-    <h2 aria-hidden="true">Appearance</h2>
-    <p>Choose how the app looks on this computer.</p>
-    <div class="choices">
-      <label v-for="choice in choices" :key="choice.value">
-        <input type="radio" name="theme" class="visually-hidden" :value="choice.value" :checked="chosen === choice.value" @change="setTheme(choice.value)" />
-        <span class="previews" aria-hidden="true">
-          <span v-for="preview in choice.previews" :key="preview" class="preview" :style="{ colorScheme: preview }"><i class="panel" /><i class="lines" /></span>
-        </span>
-        <span class="label"><component :is="choice.icon" :size="18" aria-hidden="true" />{{ choice.label }}</span>
-      </label>
+  <header class="page-head"><h1>Settings</h1></header>
+  <div class="columns">
+    <div class="left">
+      <ProfileCard />
+      <fieldset class="card">
+        <legend class="visually-hidden">Appearance</legend>
+        <h2 aria-hidden="true">Appearance</h2>
+        <p>Choose how the app looks on this computer.</p>
+        <div class="choices">
+          <label v-for="choice in choices" :key="choice.value">
+            <input type="radio" name="theme" class="visually-hidden" :value="choice.value" :checked="chosen === choice.value" @change="setTheme(choice.value)" />
+            <span class="previews" aria-hidden="true">
+              <span v-for="preview in choice.previews" :key="preview" class="preview" :style="{ colorScheme: preview }"><i class="panel" /><i class="lines" /></span>
+            </span>
+            <span class="label"><component :is="choice.icon" :size="18" aria-hidden="true" />{{ choice.label }}</span>
+          </label>
+        </div>
+        <p>Automatic follows your computer, which is {{ computer }} at the moment.</p>
+      </fieldset>
+      <section class="card keys">
+        <h2>Keyboard</h2>
+        <label class="check"><input type="checkbox" :checked="shortcut" @change="setShortcut(($event.target as HTMLInputElement).checked)" />Press N on any page to add a transaction</label>
+      </section>
     </div>
-    <p>Automatic follows your computer, which is {{ computer }} at the moment.</p>
-  </fieldset>
-  <section class="card keys">
-    <h2>Keyboard</h2>
-    <label class="check"><input type="checkbox" :checked="shortcut" @change="setShortcut(($event.target as HTMLInputElement).checked)" />Press N on any page to add a transaction</label>
-  </section>
-  <p class="later">Your profile and categories come in step 4 of the frontend.</p>
+    <CategoriesCard />
+  </div>
 </template>
 
 <style scoped>
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 460px) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.left {
+  display: grid;
+  gap: 20px;
+}
 .card {
-  max-width: 480px;
-  margin: 22px 0 0;
-  padding: 24px 28px;
+  min-width: 0;
+  margin: 0;
   border: 0;
-  border-radius: var(--radius-card);
-  background: var(--surface);
-  box-shadow: var(--shadow-card);
+}
+@media (width < 1080px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 p {
   font-size: 0.8125rem;
   color: var(--ink-3);
-}
-.later {
-  margin-top: 20px;
 }
 .choices {
   display: grid;

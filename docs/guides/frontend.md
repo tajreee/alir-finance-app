@@ -1,6 +1,6 @@
 # How the web app works
 
-This explains step 1 of phase 7: the Vue project, login and registration, the menu, and the two themes. To start the app, see [web/README.md](../../web/README.md). The next steps have their own guides: [accounts and transactions](frontend-accounts-and-transactions.md), and [the overview and budgets](frontend-overview-and-budgets.md).
+This explains step 1 of phase 7: the Vue project, login and registration, the menu, and the two themes. To start the app, see [web/README.md](../../web/README.md). The next steps have their own guides: [accounts and transactions](frontend-accounts-and-transactions.md), [the overview and budgets](frontend-overview-and-budgets.md), and [recurring payments, reports and settings](frontend-recurring-reports-settings.md).
 
 ## The idea
 
@@ -72,7 +72,7 @@ When `count` changes, Vue updates the page by itself. You never write "find the 
 
 **What about a reload?** The memory is empty then. The router waits for `session.start()`, which uses the cookie to get a new access token. That is why you stay logged in.
 
-`localStorage` contains only `alir.signed-in` (there may be a session, so it is worth asking) and `alir.theme`.
+`localStorage` contains only small settings, such as `alir.signed-in` (there may be a session, so it is worth asking). [The full list](frontend-recurring-reports-settings.md#what-the-browser-remembers) has no tokens and no amounts.
 
 ## Only one refresh at a time
 
@@ -123,6 +123,5 @@ Start the app, open http://localhost:5173, and press F12 for the developer tools
 
 ## Not done yet
 
-- The pages Reports and Recurring only say in which step they come.
 - The app runs only with `npm run dev`. A web server with HTTPS for the built files comes later.
 - `npm audit` lists a few problems of medium severity in `@vue/test-utils`. It is only used by the tests and is not part of the app.

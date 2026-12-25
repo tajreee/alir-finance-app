@@ -84,6 +84,5 @@ You register in `user-service`, but the ledger only hears about you through Sola
 
 ## Not done yet
 
-- "Repeat every month" in the form comes in step 4.
-- The ledger does not store colours or icons. The app knows them by the name of the category, so a renamed category gets a different one.
+- The ledger does not store colours or icons. The app knows them by the first name of the category, and only this browser remembers that name.
 - An opening balance has no date. So the chart shows it in all earlier months too.
