@@ -1,0 +1,244 @@
+# Tests every change. A change on main also becomes images, and the server gets them.
+# The guide is docs/guides/ci-cd.md.
+name: Pipeline
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch: # a button on the Actions page
+
+# By default a job may only read the code. Jobs that need more ask for it.
+permissions:
+  contents: read
+
+# A new push to a pull request stops the old run. On main, one run waits for the other, so an older
+# version never reaches the server after a newer one.
+concurrency:
+  group: pipeline-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  go:
+    name: Go services
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres: &postgres
+        image: postgres:18.6
+        env: { POSTGRES_PASSWORD: only-for-tests }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -h 127.0.0.1 -U postgres" --health-interval 3s --health-retries 20
+      redis:
+        image: redis:8.12.2-alpine
+        ports: ["6379:6379"]
+        options: --health-cmd "redis-cli ping" --health-interval 3s --health-retries 20
+      solace: &solace
+        image: solace/solace-pubsub-standard:10.26.0
+        env:
+          username_admin_globalaccesslevel: admin
+          username_admin_password: only-for-tests
+          system_scaling_maxconnectioncount: 100
+        ports: ["8081:8080", "55555:55555"]
+        options: >-
+          --shm-size 1g --ulimit core=-1 --ulimit nofile=2448:1048576
+          --health-cmd "curl -fsS -o /dev/null http://localhost:5550/health-check/guaranteed-active"
+          --health-interval 5s --health-retries 60
+    env:
+      TEST_DATABASE_URL: postgres://postgres:only-for-tests@localhost:5432/postgres?sslmode=disable
+      TEST_REDIS_URL: redis://localhost:6379/0
+      SOLACE_HOST: tcp://localhost:55555
+      SOLACE_SEMP_URL: http://localhost:8081
+      SOLACE_ADMIN_PASSWORD: only-for-tests
+      SOLACE_VPN: finance
+      SOLACE_USERNAME: user-service
+      SOLACE_PASSWORD: only-for-tests
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: user-service/go.mod
+          cache-dependency-path: "*/go.sum"
+      - name: Formatting
+        run: test -z "$(gofmt -l gateway user-service budget-service | tee /dev/stderr)"
+      - name: Configure Solace like on the server, twice
+        env:
+          SOLACE_USER_SERVICE_PASSWORD: only-for-tests
+          SOLACE_LEDGER_SERVICE_PASSWORD: only-for-tests
+          SOLACE_BUDGET_SERVICE_PASSWORD: only-for-tests
+          SOLACE_REPORT_SERVICE_PASSWORD: only-for-tests
+        run: sh infra/server/solace-setup.sh && sh infra/server/solace-setup.sh
+      - name: gateway
+        working-directory: gateway
+        run: go vet ./... && go test -race ./...
+      - name: user-service
+        working-directory: user-service
+        run: go vet -tags solace ./... && go test -race -tags solace ./...
+      - name: budget-service
+        working-directory: budget-service
+        run: go vet -tags solace ./... && go test -race -tags solace ./...
+
+  java:
+    name: Java services
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres: *postgres
+      solace: *solace
+    env:
+      DATABASE_URL: jdbc:postgresql://localhost:5432/postgres?sslmode=disable
+      DATABASE_USERNAME: postgres
+      DATABASE_PASSWORD: only-for-tests
+      USER_SERVICE_JWKS_URL: http://127.0.0.1:8001/.well-known/jwks.json
+      SOLACE_HOST: tcp://localhost:55555
+      SOLACE_SEMP_URL: http://localhost:8081
+      SOLACE_ADMIN_PASSWORD: only-for-tests
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: maven
+      - name: ledger-service
+        working-directory: ledger-service
+        run: ./mvnw -B -ntp test
+      - name: report-service
+        if: ${{ !cancelled() }}
+        working-directory: report-service
+        run: ./mvnw -B -ntp test
+
+  web:
+    name: Web app and contracts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install
+        working-directory: web
+        run: npm ci --no-audit --no-fund
+      - name: Tests
+        working-directory: web
+        run: npm test
+      - name: Type check and build
+        working-directory: web
+        run: npm run build
+      - name: The app uses the newest contracts
+        working-directory: web
+        run: npm run api && git diff --exit-code -- src/api
+      - name: Contracts are valid
+        working-directory: contracts
+        run: |
+          npx -y @redocly/cli@2 lint openapi/*.yaml
+          for schema in events/*.schema.json; do
+            npx -y -p ajv-cli@5 -p ajv-formats@2 ajv validate --spec=draft2020 --strict=false -c ajv-formats \
+              -s "$schema" -d "events/examples/$(basename "$schema" .schema.json).json"
+          done
+      - name: Server files are valid
+        working-directory: infra/server
+        run: |
+          for script in *.sh; do sh -n "$script"; done
+          sh setup.sh money.example.com
+          docker compose config --quiet
+
+  images:
+    name: Build images
+    needs: [go, java, web]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    # An image only runs on the kind of processor that it was built for.
+    runs-on: ${{ vars.SERVER_ARCH == 'amd64' && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      prefix: ${{ steps.name.outputs.prefix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Where the images go
+        id: name
+        run: echo "prefix=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/alir" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # Builds everything that has "build" in the Compose file, at the same time.
+      - uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
+        env:
+          DOMAIN: not-needed-here
+          IMAGE_PREFIX: ${{ steps.name.outputs.prefix }}
+          IMAGE_TAG: ${{ github.sha }}
+        with:
+          source: .
+          workdir: infra/server
+          files: docker-compose.yml
+          allow: fs.read=${{ github.workspace }} # the code of the services is outside of workdir
+          push: true
+          set: |
+            *.labels.org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            web.cache-from=type=gha,scope=web
+            web.cache-to=type=gha,scope=web,mode=max
+            gateway.cache-from=type=gha,scope=gateway
+            gateway.cache-to=type=gha,scope=gateway,mode=max
+            user-service.cache-from=type=gha,scope=user-service
+            user-service.cache-to=type=gha,scope=user-service,mode=max
+            budget-service.cache-from=type=gha,scope=budget-service
+            budget-service.cache-to=type=gha,scope=budget-service,mode=max
+            ledger-service.cache-from=type=gha,scope=ledger-service
+            ledger-service.cache-to=type=gha,scope=ledger-service,mode=max
+            report-service.cache-from=type=gha,scope=report-service
+            report-service.cache-to=type=gha,scope=report-service,mode=max
+
+  deploy:
+    name: Deploy to the server
+    needs: images
+    # Skipped until you set the variable DOMAIN.
+    if: vars.DOMAIN != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: read
+    env:
+      DOMAIN: ${{ vars.DOMAIN }}
+      SERVER: ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Prepare SSH
+        env:
+          KEY: ${{ secrets.SERVER_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.SERVER_KNOWN_HOSTS }}
+        run: |
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/id_deploy
+          # Without this, SSH could not tell your server from someone who pretends to be it.
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf 'Host *\n  IdentityFile ~/.ssh/id_deploy\n  IdentitiesOnly yes\n  BatchMode yes\n  StrictHostKeyChecking yes\n  ConnectTimeout 15\n  ServerAliveInterval 15\n' > ~/.ssh/config
+      - name: Copy the server files
+        run: git archive HEAD infra/server infra/postgres | ssh "$SERVER" 'mkdir -p alir && tar -x -C alir'
+      - name: Start the new version
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGES: ${{ needs.images.outputs.prefix }}
+        run: |
+          command=$(printf 'sh alir/infra/server/deploy.sh %q %q %q' "$IMAGES" "$GITHUB_SHA" "$DOMAIN")
+          # shellcheck disable=SC2029 # the command is put together here on purpose
+          printf '%s' "$TOKEN" | ssh "$SERVER" "$command"
+      - name: Open it like a visitor
+        run: |
+          curl -sS --fail --retry 12 --retry-delay 10 --retry-all-errors --max-time 15 -o /dev/null "https://$DOMAIN/"
+          status=$(curl -sS --max-time 15 -o /dev/null -w '%{http_code}' "https://$DOMAIN/api/v1/accounts")
+          test "$status" = 401 || { echo "The API answered $status, expected 401 (please log in)"; exit 1; }

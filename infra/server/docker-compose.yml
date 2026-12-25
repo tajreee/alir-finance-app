@@ -1,6 +1,6 @@
 # Everything for a server on the internet, with its own PostgreSQL. For development, use
 # ../docker-compose.yml. The guide is docs/guides/server.md.
-#   docker compose up -d --build
+# GitHub builds the images and deploy.sh starts them. Without GitHub: docker compose up -d --build
 name: alir
 
 x-common: &common
@@ -24,7 +24,7 @@ services:
   web:
     <<: *common
     build: ../../web
-    image: alir-web
+    image: ${IMAGE_PREFIX:-alir}-web:${IMAGE_TAG:-local}
     cap_drop: [ALL]
     cap_add: [NET_BIND_SERVICE]
     environment:
@@ -41,7 +41,7 @@ services:
   gateway:
     <<: *service
     build: ../../gateway
-    image: alir-gateway
+    image: ${IMAGE_PREFIX:-alir}-gateway:${IMAGE_TAG:-local}
     environment:
       HTTP_ADDR: ":8000"
       USER_SERVICE_URL: http://user-service:8001
@@ -58,7 +58,7 @@ services:
   user-service:
     <<: *service
     build: ../../user-service
-    image: alir-user-service
+    image: ${IMAGE_PREFIX:-alir}-user-service:${IMAGE_TAG:-local}
     environment:
       <<: *solace
       HTTP_ADDR: ":8001"
@@ -81,7 +81,7 @@ services:
   ledger-service:
     <<: *service
     build: ../../ledger-service
-    image: alir-ledger-service
+    image: ${IMAGE_PREFIX:-alir}-ledger-service:${IMAGE_TAG:-local}
     mem_limit: 512m
     environment:
       <<: *solace
@@ -98,7 +98,7 @@ services:
   budget-service:
     <<: *service
     build: ../../budget-service
-    image: alir-budget-service
+    image: ${IMAGE_PREFIX:-alir}-budget-service:${IMAGE_TAG:-local}
     environment:
       <<: *solace
       HTTP_ADDR: ":8003"
@@ -112,7 +112,7 @@ services:
   report-service:
     <<: *service
     build: ../../report-service
-    image: alir-report-service
+    image: ${IMAGE_PREFIX:-alir}-report-service:${IMAGE_TAG:-local}
     mem_limit: 512m
     environment:
       <<: *solace

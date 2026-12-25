@@ -1,0 +1,8 @@
+# GitHub makes a pull request when the actions in the pipeline have a newer version.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    groups:
+      actions: { patterns: ["*"] }

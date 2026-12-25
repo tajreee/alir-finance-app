@@ -63,7 +63,9 @@ This is called **configuration as code**. Everybody can read in Git how the brok
 
 ## Set up a server
 
-You need a Linux server with Docker and at least 4 GB of memory (Solace alone uses 1 to 1.5 GB), a domain name that points to it, and this project on it. In `infra/server`:
+You need a Linux server with Docker and at least 4 GB of memory (Solace alone uses 1 to 1.5 GB), and a domain name that points to it.
+
+Normally GitHub does the rest: see [From a push to the server](ci-cd.md). To do it by hand, bring this project to the server, and in `infra/server`:
 
 ```sh
 sh setup.sh money.example.com   # makes .env with random passwords, and the key for access tokens

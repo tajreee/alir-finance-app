@@ -54,7 +54,7 @@ See [web/README.md](web/README.md). In short, in the folder `web`: `npm.cmd inst
 
 ## Run it on a server
 
-The files are in `infra/server`. The guide is [Running Alir on a server](docs/guides/server.md).
+The files are in `infra/server` ([guide](docs/guides/server.md)). GitHub tests every change and brings it to the server ([guide](docs/guides/ci-cd.md)).
 
 ## Check the contracts
 
@@ -88,3 +88,4 @@ foreach ($s in Get-ChildItem events\*.schema.json) {
 - [The overview and budgets in the web app](docs/guides/frontend-overview-and-budgets.md)
 - [Recurring payments, reports and settings in the web app](docs/guides/frontend-recurring-reports-settings.md)
 - [Running Alir on a server](docs/guides/server.md)
+- [From a push to the server: tests and deployment](docs/guides/ci-cd.md)

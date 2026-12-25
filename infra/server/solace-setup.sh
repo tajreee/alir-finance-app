@@ -8,7 +8,7 @@ set -eu
 
 umask 077
 printf 'user = "admin:%s"\n' "$SOLACE_ADMIN_PASSWORD" > /tmp/login # not as an argument, which others could see
-base=http://solace:8080/SEMP/v2/config/msgVpns/finance
+base=${SOLACE_SEMP_URL:-http://solace:8080}/SEMP/v2/config/msgVpns/finance
 
 send() { # method, path, JSON
   status=$(printf '%s' "$3" | curl -sS -K /tmp/login -m 20 -o /tmp/answer -w '%{http_code}' -X "$1" -H 'Content-Type: application/json' -d @- "$base$2")
